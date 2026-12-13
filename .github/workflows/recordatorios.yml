@@ -1,17 +1,17 @@
-# Recordatorios de Moodle al celular (ntfy), en la nube y gratis.
-# Configura en el repo: Settings → Secrets and variables → Actions
+# Moodle-Erinnerungen am Handy (ntfy), in der Cloud und kostenlos.
+# Einrichten im Repo: Settings → Secrets and variables → Actions
 #   Secrets:   MOODLE_URL, MOODLE_TOKEN, NTFY_TOPIC
-#   Variables: MOODLE_TZ (ej. America/Guayaquil), RECORDAR_HORAS (ej. 24,3)  — opcionales
-# Los secretos están cifrados y GitHub los oculta en los registros, también en repos públicos.
-# El script nunca imprime nombres de tareas ni notas en Actions: solo cuántos avisos envió.
-# Si los secretos no están configurados (p. ej. en un fork), el job se salta sin fallar.
+#   Variables: MOODLE_TZ (z. B. Europe/Berlin), RECORDAR_HORAS (z. B. 24,3), beide optional
+# GitHub verschlüsselt die Secrets und blendet sie in Protokollen aus, auch in öffentlichen Repos.
+# Das Skript gibt nie Namen von Aufgaben oder Noten aus, nur die Anzahl der Meldungen.
+# Fehlen die Secrets, wird der Job ohne Fehler übersprungen.
 
-name: Recordatorios
+name: Erinnerungen
 
 on:
   schedule:
-    - cron: "5 * * * *"    # cada hora (min 5) → avisos de entregas y notas nuevas
-    - cron: "0 12 * * *"   # 12:00 UTC = 07:00 en Ecuador → resumen del día
+    - cron: "5 * * * *"    # jede Stunde (Minute 5) → Abgaben und neue Noten
+    - cron: "0 5 * * *"    # 05:00 UTC = 06:00 Uhr (Winter) bzw. 07:00 Uhr (Sommer) → Tagesübersicht
   workflow_dispatch:
     inputs:
       modo:
@@ -30,17 +30,17 @@ jobs:
       MOODLE_TOKEN: ${{ secrets.MOODLE_TOKEN }}
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
-      MOODLE_TZ: ${{ vars.MOODLE_TZ || 'America/Guayaquil' }}
+      MOODLE_TZ: ${{ vars.MOODLE_TZ || 'Europe/Berlin' }}
       RECORDAR_HORAS: ${{ vars.RECORDAR_HORAS || '24,3' }}
       INTERVALO_MIN: "60"
     steps:
-      - name: Comprobar configuración
+      - name: Einstellungen prüfen
         id: config
         run: |
           if [ -n "$MOODLE_TOKEN" ] && [ -n "$MOODLE_URL" ] && [ -n "$NTFY_TOPIC" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Faltan los secretos MOODLE_URL / MOODLE_TOKEN / NTFY_TOPIC; no se envían recordatorios."
+            echo "::notice::Es fehlen die Secrets MOODLE_URL / MOODLE_TOKEN / NTFY_TOPIC; es werden keine Erinnerungen verschickt."
           fi
       - if: steps.config.outputs.ok == 'true'
         uses: actions/checkout@v4
@@ -51,10 +51,10 @@ jobs:
           cache: npm
       - if: steps.config.outputs.ok == 'true'
         run: npm ci --omit=dev
-      - name: Ejecutar
+      - name: Ausführen
         if: steps.config.outputs.ok == 'true'
         run: |
-          if [ "${{ github.event.schedule }}" = "0 12 * * *" ] || [ "${{ inputs.modo }}" = "resumen" ]; then
+          if [ "${{ github.event.schedule }}" = "0 5 * * *" ] || [ "${{ inputs.modo }}" = "resumen" ]; then
             node src/recordar.js --resumen
           elif [ "${{ inputs.modo }}" = "prueba" ]; then
             node src/recordar.js --prueba

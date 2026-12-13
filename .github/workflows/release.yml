@@ -1,9 +1,5 @@
-# Al subir un tag vX.Y.Z: tests, build del .mcpb desde un checkout limpio (sin .env posible),
-# publicación en npm (con provenance) y GitHub Release con las notas del CHANGELOG.
-#
-# npm usa Trusted Publishing (OIDC): sin tokens guardados en el repo. Requiere configurar este
-# workflow como "Trusted Publisher" del paquete en npmjs.com (ver CONTRIBUTING.md). La provenance
-# se genera sola porque el repo y el paquete son públicos.
+# Bei einem Tag vX.Y.Z: testen, .mcpb aus einem sauberen Checkout bauen (ohne .env) und GitHub-Release anlegen.
+# Auf npm wird nichts veröffentlicht: Der Paketname gehört dem Originalprojekt.
 
 name: Release
 
@@ -13,7 +9,6 @@ on:
 
 permissions:
   contents: write
-  id-token: write   # OIDC para npm (Trusted Publishing + provenance)
 
 jobs:
   release:
@@ -25,7 +20,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Versiones coherentes
+      - name: Versionen stimmen überein
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           PKG=$(node -p "require('./package.json').version")
@@ -33,39 +28,26 @@ jobs:
           SRV=$(grep -oP 'name: "moodle-student-bridge", version: "\K[^"]+' src/index.js)
           PLG=$(node -p "require('./plugin/.claude-plugin/plugin.json').version")
           REM=$(node -p "require('./plugin-remoto/.claude-plugin/plugin.json').version")
-          NPX=$(node -p "require('./plugin/.mcp.json').mcpServers['moodle-student-bridge'].args.find(a => a.startsWith('moodle-student-bridge@')).split('@')[1]")
-          echo "tag=$TAG package=$PKG manifest=$MAN server=$SRV plugin=$PLG remoto=$REM npx=$NPX"
-          [ "$TAG" = "$PKG" ] && [ "$TAG" = "$MAN" ] && [ "$TAG" = "$SRV" ] && [ "$TAG" = "$PLG" ] && [ "$TAG" = "$REM" ] && [ "$TAG" = "$NPX" ] || { echo "::error::Las versiones no coinciden con el tag"; exit 1; }
+          echo "tag=$TAG package=$PKG manifest=$MAN server=$SRV plugin=$PLG remoto=$REM"
+          [ "$TAG" = "$PKG" ] && [ "$TAG" = "$MAN" ] && [ "$TAG" = "$SRV" ] && [ "$TAG" = "$PLG" ] && [ "$TAG" = "$REM" ] || { echo "::error::Die Versionen passen nicht zum Tag"; exit 1; }
 
       - run: npm ci
       - run: npm test
 
-      - name: Construir .mcpb
+      - name: .mcpb bauen
         run: |
           npm ci --omit=dev
           npx -y @anthropic-ai/mcpb@2.1.2 validate manifest.json
           npx -y @anthropic-ai/mcpb@2.1.2 pack . moodle-student-bridge.mcpb
           npx -y @anthropic-ai/mcpb@2.1.2 unpack moodle-student-bridge.mcpb /tmp/check >/dev/null
-          if find /tmp/check -name '.env*' | grep -q .; then echo "::error::El paquete contiene un .env"; exit 1; fi
+          if find /tmp/check -name '.env*' | grep -q .; then echo "::error::Das Paket enthält eine .env"; exit 1; fi
 
-      - name: Notas desde el CHANGELOG
+      - name: Notizen aus dem CHANGELOG
         run: |
           awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v" " {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notas.md
-          printf '\n---\n**Claude Desktop:** descarga `moodle-student-bridge.mcpb` y ábrelo con doble clic. / Download `moodle-student-bridge.mcpb` and double-click it.\n' >> notas.md
+          printf '\n---\n**Claude Desktop:** Lade `moodle-student-bridge.mcpb` herunter und öffne sie per Doppelklick.\n' >> notas.md
 
-      # Antes de la GitHub Release: si npm falla, no queda una Release sin su versión en npm.
-      # Si la versión ya está en npm (p. ej. al relanzar el job), se salta en vez de fallar.
-      - name: Publicar en npm (Trusted Publishing)
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [ "$(npm view "moodle-student-bridge@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
-            echo "::notice::moodle-student-bridge@$VERSION ya está en npm; se omite."
-            exit 0
-          fi
-          npm install -g npm@^11.5.1   # Trusted Publishing necesita npm >= 11.5.1
-          npm publish --access public
-
-      - name: Crear release
+      - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" moodle-student-bridge.mcpb --title "$GITHUB_REF_NAME" --notes-file notas.md

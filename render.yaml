@@ -1,6 +1,6 @@
-# Despliegue en Render (https://render.com) con un clic: botón "Deploy to Render" del README.
-# Render construye el Dockerfile y da HTTPS. La URL pública se detecta sola (RENDER_EXTERNAL_URL).
-# Los secretos (sync: false) los pegas tú en el panel de Render; nunca se guardan en el repo.
+# Einrichtung auf Render (https://render.com) mit einem Klick: Knopf „Deploy to Render“ in docs/REMOTO.md.
+# Render baut das Dockerfile und stellt HTTPS bereit. Die öffentliche URL wird automatisch erkannt (RENDER_EXTERNAL_URL).
+# Die Secrets (sync: false) trägst du selbst bei Render ein; sie stehen nie im Repo.
 services:
   - type: web
     name: moodle-student-bridge
@@ -15,12 +15,12 @@ services:
         sync: false
       - key: MOODLE_REMOTO_CLAVE
         sync: false
-      # Opcional: para guardar el token renovado desde la página Conectar Moodle (Account Settings → API Keys).
+      # Optional: speichert das über die Seite „Moodle verbinden“ erneuerte Token (Account Settings → API Keys).
       - key: RENDER_API_KEY
         sync: false
       - key: MOODLE_TZ
-        value: America/Guayaquil
-      # Para permitir entregas, mensajes y asistencia desde claude.ai, pon ambas en 1 desde el panel.
+        value: Europe/Berlin
+      # Beide auf 1 setzen, um Abgaben, Mitteilungen und Anwesenheit über claude.ai zu erlauben.
       - key: MOODLE_ESCRITURA
         value: "0"
       - key: MOODLE_REMOTO_ESCRITURA

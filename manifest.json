@@ -1,20 +1,20 @@
 {
   "manifest_version": "0.2",
   "name": "moodle-student-bridge",
-  "display_name": "Moodle Student Bridge",
-  "version": "1.12.0",
-  "description": "Connect Claude to your Moodle as a student: deadlines, assignments, quizzes, files, announcements and grades.",
-  "long_description": "Uses your own Moodle mobile-app token (service moodle_mobile_app), so it works without an admin-issued API token. Read-only by default. Optional write mode (submit/edit/delete assignment submissions, messages, forum posts) always works in two steps: a preview with every check and warning, then an explicit confirmation code.",
+  "display_name": "Moodle Student Bridge (Deutsch)",
+  "version": "1.12.0-de.1",
+  "description": "Verbindet Claude mit deinem Moodle: Fristen, Aufgaben, Tests, Dateien, Ankündigungen und Noten.",
+  "long_description": "Nutzt dein eigenes Token der Moodle-App (Dienst moodle_mobile_app) und braucht deshalb kein API-Token der Hochschule. Standardmäßig wird nur gelesen. Der optionale Schreibmodus (Abgaben, Mitteilungen, Forenbeiträge) arbeitet immer in zwei Schritten: Vorschau mit allen Prüfungen und Hinweisen, dann Bestätigung mit einem Code. Deutsche, beschleunigte Fassung des Projekts von MattSeb15.",
   "author": {
     "name": "MattSeb15"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/MattSeb15/moodle-student-bridge"
+    "url": "https://github.com/Fafnir125/moodle-student-bridge"
   },
-  "homepage": "https://github.com/MattSeb15/moodle-student-bridge",
-  "documentation": "https://github.com/MattSeb15/moodle-student-bridge#readme",
-  "support": "https://github.com/MattSeb15/moodle-student-bridge/issues",
+  "homepage": "https://github.com/Fafnir125/moodle-student-bridge",
+  "documentation": "https://github.com/Fafnir125/moodle-student-bridge#readme",
+  "support": "https://github.com/Fafnir125/moodle-student-bridge/issues",
   "icon": "icon.png",
   "license": "MIT",
   "keywords": [
@@ -46,42 +46,42 @@
   "user_config": {
     "moodle_url": {
       "type": "string",
-      "title": "Moodle URL",
-      "description": "Your Moodle site, e.g. https://moodle.my-university.edu",
+      "title": "Adresse deines Moodle",
+      "description": "Deine Moodle-Seite, z. B. https://moodle.deine-hochschule.de",
       "required": true
     },
     "moodle_token": {
       "type": "string",
-      "title": "Mobile app token",
-      "description": "Your personal token for the moodle_mobile_app service (see README).",
+      "title": "Token der mobilen App",
+      "description": "Dein persönliches Token für den Dienst moodle_mobile_app (siehe README).",
       "sensitive": true,
       "required": true
     },
     "timezone": {
       "type": "string",
-      "title": "Time zone",
-      "description": "IANA time zone used to show dates, e.g. America/Guayaquil. Leave empty to use your system's.",
+      "title": "Zeitzone",
+      "description": "Zeitzone für Datum und Uhrzeit, z. B. Europe/Berlin. Leer lassen, um die des Systems zu nutzen.",
       "required": false,
       "default": ""
     },
     "enable_write": {
       "type": "boolean",
-      "title": "Enable write mode",
-      "description": "Allow submitting/editing/deleting assignment submissions, sending messages and forum posts. Every action shows a preview and needs explicit confirmation.",
+      "title": "Schreibmodus aktivieren",
+      "description": "Erlaubt, Abgaben einzureichen, zu ändern oder zu löschen sowie Mitteilungen und Forenbeiträge zu senden. Jede Aktion zeigt eine Vorschau und braucht deine ausdrückliche Bestätigung.",
       "required": false,
       "default": false
     },
     "anonymous": {
       "type": "boolean",
-      "title": "Anonymous mode",
-      "description": "Show classmates to the AI as aliases (Estudiante-XXXX) instead of their names.",
+      "title": "Anonymer Modus",
+      "description": "Zeigt Mitstudierende der KI als Alias (Studi-XXXX) statt mit Namen.",
       "required": false,
       "default": false
     },
     "pdf_pages_per_read": {
       "type": "number",
-      "title": "Scanned PDF pages per read",
-      "description": "How many pages of a scanned PDF are sent to the AI as images in each call (1–20). Fewer pages use fewer tokens.",
+      "title": "Gescannte PDF-Seiten pro Aufruf",
+      "description": "Wie viele Seiten eines gescannten PDFs pro Aufruf als Bild an die KI gehen (1–20). Weniger Seiten verbrauchen weniger Token.",
       "required": false,
       "default": 5,
       "min": 1,
@@ -89,8 +89,8 @@
     },
     "attendance_minimum": {
       "type": "number",
-      "title": "Minimum attendance (%)",
-      "description": "Attendance percentage your institution requires; used to tell you how many absences you have left. Use 0 if there is no minimum.",
+      "title": "Mindestanwesenheit (%)",
+      "description": "Anwesenheit, die deine Hochschule verlangt. Daraus wird berechnet, wie oft du noch fehlen darfst. 0, wenn es keine Vorgabe gibt.",
       "required": false,
       "default": 70,
       "min": 0,
@@ -100,163 +100,163 @@
   "tools": [
     {
       "name": "resumen_semanal",
-      "description": "Everything pending and new in one call"
+      "description": "Alles Anstehende und Neue in einem Aufruf"
     },
     {
       "name": "proximos_vencimientos",
-      "description": "Upcoming and overdue deadlines"
+      "description": "Anstehende und überfällige Fristen"
     },
     {
       "name": "calendario",
-      "description": "Full calendar day by day: deadlines, quiz open/close, classes (attendance) and course/site events; .ics export or official subscription link"
+      "description": "Kalender Tag für Tag: Abgaben, Tests, Termine mit Anwesenheit und Veranstaltungen; als .ics oder Abo-Link"
     },
     {
       "name": "asistencia",
-      "description": "Attendance per course: percentage, best possible and absences you can still afford"
+      "description": "Anwesenheit je Kurs: Prozentsatz, erreichbares Maximum und verbleibende Fehltermine"
     },
     {
       "name": "preparar_asistencia",
-      "description": "Write mode: self-mark attendance in an open session (step 1)"
+      "description": "Schreibmodus: Anwesenheit für einen offenen Termin erfassen (Schritt 1)"
     },
     {
       "name": "resumen_notas",
-      "description": "Total grade of every course in one call, lowest first"
+      "description": "Gesamtnote aller Kurse, niedrigste zuerst"
     },
     {
       "name": "trabajos_atrasados",
-      "description": "Overdue work: what you can still submit late, drafts not sent, and what's lost"
+      "description": "Überfälliges: was noch geht, nicht abgeschickte Entwürfe und Verpasstes"
     },
     {
       "name": "ver_conversacion",
-      "description": "Read a full messaging conversation (never marks as read)"
+      "description": "Ganze Unterhaltung lesen (markiert nichts als gelesen)"
     },
     {
       "name": "listar_cursos",
-      "description": "Enrolled courses"
+      "description": "Eingeschriebene Kurse"
     },
     {
       "name": "listar_tareas",
-      "description": "Assignments with due dates"
+      "description": "Aufgaben mit Terminen"
     },
     {
       "name": "ver_tarea",
-      "description": "Full assignment: brief, rubric, attachments, submission and feedback"
+      "description": "Ganze Aufgabe: Text, Bewertungsraster, Anhänge, Abgabe und Feedback"
     },
     {
       "name": "cuestionarios",
-      "description": "Quizzes: open/close dates, attempts and best grade"
+      "description": "Tests: Öffnung, Schließung, Versuche und beste Note"
     },
     {
       "name": "ver_curso",
-      "description": "Course sections, resources and files"
+      "description": "Abschnitte, Materialien und Dateien eines Kurses"
     },
     {
       "name": "leer_archivo",
-      "description": "Read PDF (scanned pages as images), Word as Markdown, PowerPoint, Excel tables, HTML and images"
+      "description": "Liest PDF (gescannte Seiten als Bilder), Word, PowerPoint, Excel-Tabellen, HTML und Bilder"
     },
     {
       "name": "anuncios",
-      "description": "Teacher announcements and forum discussions"
+      "description": "Ankündigungen und Forendiskussionen"
     },
     {
       "name": "ver_discusion",
-      "description": "Full forum discussion"
+      "description": "Ganze Forendiskussion"
     },
     {
       "name": "notificaciones",
-      "description": "Moodle notifications (grades, feedback, changes)"
+      "description": "Benachrichtigungen (Noten, Feedback, Änderungen)"
     },
     {
       "name": "mensajes",
-      "description": "Messaging conversations"
+      "description": "Unterhaltungen"
     },
     {
       "name": "calificaciones",
-      "description": "Course gradebook"
+      "description": "Bewertungen eines Kurses"
     },
     {
       "name": "revisar_intento",
-      "description": "Review a finished quiz attempt: your answers, marks and the feedback the teacher allows"
+      "description": "Beendeten Testversuch durchsehen: Antworten, Punkte und freigegebenes Feedback"
     },
     {
       "name": "ver_actividad",
-      "description": "Read an activity: pages, books (by chapter), folders, links, labels, files"
+      "description": "Aktivität lesen: Seiten, Bücher, Verzeichnisse, Links, Textfelder und Dateien"
     },
     {
       "name": "novedades",
-      "description": "What changed since N hours ago: new/updated materials, assignments, grades, forums"
+      "description": "Was sich in den letzten N Stunden geändert hat"
     },
     {
       "name": "descargar_materiales",
-      "description": "Download a course's (or section's) files to Downloads, skipping what you already have"
+      "description": "Dateien eines Kurses oder Abschnitts herunterladen, ohne Vorhandenes zu wiederholen"
     },
     {
       "name": "buscar",
-      "description": "Search a course's sections, activities, files and forums; optionally inside PDFs/Office files"
+      "description": "Sucht in Abschnitten, Aktivitäten, Dateien und Foren, auf Wunsch auch in PDF- und Office-Dateien"
     },
     {
       "name": "participantes",
-      "description": "Course participants (teachers and classmates), filter by your group"
+      "description": "Lehrende und Mitstudierende, nach eigener Gruppe filterbar"
     },
     {
       "name": "mis_grupos",
-      "description": "Your groups in each course with their members"
+      "description": "Eigene Gruppen mit Mitgliedern"
     },
     {
       "name": "quien_soy",
-      "description": "Connected user and site"
+      "description": "Verbundenes Konto und Seite"
     },
     {
       "name": "estado_conexion",
-      "description": "Diagnostics: token, Moodle version, mode and supported features"
+      "description": "Diagnose: Token, Moodle-Version, Modus und unterstützte Funktionen"
     },
     {
       "name": "preparar_entrega",
-      "description": "Write mode: check and preview a submission (step 1)"
+      "description": "Schreibmodus: Abgabe prüfen und Vorschau zeigen (Schritt 1)"
     },
     {
       "name": "preparar_borrado_entrega",
-      "description": "Write mode: preview deleting a submission (step 1)"
+      "description": "Schreibmodus: Löschen einer Abgabe vorbereiten (Schritt 1)"
     },
     {
       "name": "preparar_mensaje",
-      "description": "Write mode: preview a private message (step 1)"
+      "description": "Schreibmodus: Mitteilung vorbereiten (Schritt 1)"
     },
     {
       "name": "preparar_publicacion_foro",
-      "description": "Write mode: preview a forum post (step 1)"
+      "description": "Schreibmodus: Forenbeitrag vorbereiten (Schritt 1)"
     },
     {
       "name": "preparar_edicion_foro",
-      "description": "Write mode: preview editing a forum post (step 1)"
+      "description": "Schreibmodus: Änderung eines Forenbeitrags vorbereiten (Schritt 1)"
     },
     {
       "name": "preparar_borrado_foro",
-      "description": "Write mode: preview deleting a forum post (step 1)"
+      "description": "Schreibmodus: Löschen eines Forenbeitrags vorbereiten (Schritt 1)"
     },
     {
       "name": "confirmar",
-      "description": "Write mode: execute a prepared action with its code (step 2)"
+      "description": "Schreibmodus: vorbereitete Aktion mit ihrem Code ausführen (Schritt 2)"
     },
     {
       "name": "historial_acciones",
-      "description": "Write mode: log of executed actions"
+      "description": "Schreibmodus: Protokoll der ausgeführten Aktionen"
     },
     {
       "name": "sitios",
-      "description": "List configured Moodle sites (when more than one)"
+      "description": "Eingerichtete Moodle-Seiten auflisten"
     },
     {
       "name": "cambiar_sitio",
-      "description": "Switch the active Moodle site"
+      "description": "Aktive Moodle-Seite wechseln"
     },
     {
       "name": "archivos_privados",
-      "description": "Your Moodle private files"
+      "description": "Eigene Dateien in Moodle"
     },
     {
       "name": "conectar_moodle",
-      "description": "Remote mode: temporary link to renew the Moodle token (SSO supported)"
+      "description": "Remote-Modus: temporärer Link zum Erneuern des Tokens (auch SSO)"
     }
   ],
   "compatibility": {
@@ -270,6 +270,6 @@
     }
   },
   "privacy_policies": [
-    "https://github.com/MattSeb15/moodle-student-bridge/blob/main/PRIVACY.md"
+    "https://github.com/Fafnir125/moodle-student-bridge/blob/main/PRIVACY.md"
   ]
 }

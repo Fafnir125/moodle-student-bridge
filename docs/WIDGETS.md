@@ -1,45 +1,39 @@
 # Widgets (MCP Apps)
 
-Desde la versión 1.11.0, algunas herramientas muestran una **vista interactiva** dentro del chat, con un
-aspecto parecido al de Moodle. Usan la extensión oficial [MCP Apps](https://github.com/modelcontextprotocol/ext-apps).
+Manche Werkzeuge zeigen im Chat eine **interaktive Ansicht** im Moodle-Stil. Sie nutzen die offizielle Erweiterung
+[MCP Apps](https://github.com/modelcontextprotocol/ext-apps).
 
-| Herramienta | Widget |
+| Werkzeug | Widget |
 | --- | --- |
-| `proximos_vencimientos` | Línea de tiempo por día, con la urgencia en color y **📤 Entregar en Moodle** |
-| `calendario` | Vista del mes con filtros por tipo (agenda por días en pantallas angostas) |
-| `listar_cursos` | Tarjetas de cursos con progreso y búsqueda |
-| `participantes` | Tabla con roles, grupos y último acceso, búsqueda y filtro por rol |
-| `calificaciones` | Informe por categorías plegables y retroalimentación plegada |
-| `resumen_notas` | Todas las materias, de la nota más baja a la más alta |
-| `ver_tarea` | Fechas, enunciado, estado de la entrega y comentario del profesor |
-| `asistencia` | Una columna por asistencia (parcial) y una de **Total (promedio)** con Cumple / Por debajo / No alcanza; barra con la línea del mínimo (`MOODLE_ASISTENCIA_MINIMA`, 70 % por defecto; 0 si tu institución no exige mínimo), faltas que quedan y sesiones abiertas para marcar |
-| `resumen_semanal` | Panel de inicio: contadores, vencidas, por entregar (con **📤 Entregar**), anuncios y notificaciones sin leer |
-| `trabajos_atrasados` | Lo que aún puedes entregar, borradores sin enviar, lo que ya cerró y cuestionarios sin intento |
-| `ver_curso` | La página del curso: secciones plegables, actividades con icono, ✓ de completado, archivos y búsqueda |
-| `mensajes` | Lista de conversaciones con los no leídos |
-| `ver_conversacion` | La conversación en burbujas, agrupada por día |
-| `anuncios` | Anuncios recientes con filtro por curso |
-| `ver_discusion` | La discusión del foro con las respuestas anidadas y adjuntos |
-| `notificaciones` | La campana de Moodle: no leídas marcadas y filtro "Solo sin leer" |
-| `mis_grupos` | Tus grupos por curso, con sus integrantes |
-| `archivos_privados` | Tus archivos privados por carpeta, con búsqueda y orden (recientes, nombre, tamaño) |
-| `confirmar` | Resultado de la acción, con el botón para comprobarla en Moodle (la entrega, la conversación, el mensaje del foro o la asistencia) |
-| `preparar_*` | **Vista previa** de la acción (qué quedará, avisos y bloqueos). No tiene botón de confirmar: se confirma siempre en el chat, y el código de confirmación no llega al widget |
+| `proximos_vencimientos` | Zeitleiste nach Tagen, Dringlichkeit in Farbe und **📤 In Moodle abgeben** |
+| `calendario` | Monatsansicht mit Filtern (auf schmalen Bildschirmen als Tagesliste) |
+| `listar_cursos` | Kurskarten mit Fortschritt und Suche |
+| `participantes` | Tabelle mit Rollen, Gruppen und letztem Zugriff, Suche und Rollenfilter |
+| `calificaciones` | Bewertungen in aufklappbaren Kategorien, Feedback eingeklappt |
+| `resumen_notas` | Alle Fächer, von der niedrigsten zur höchsten Note |
+| `ver_tarea` | Termine, Aufgabentext, Stand der Abgabe und Kommentar der Lehrperson |
+| `asistencia` | Eine Spalte je Anwesenheitsliste und eine für den **Gesamtwert**; Balken mit Linie für das Minimum (`MOODLE_ASISTENCIA_MINIMA`), verbleibende Fehltermine und offene Termine |
+| `resumen_semanal` | Startseite: Zähler, Überfälliges, Anstehendes, Ankündigungen und ungelesene Benachrichtigungen |
+| `trabajos_atrasados` | Was noch geht, nicht abgeschickte Entwürfe, Geschlossenes und Tests ohne Versuch |
+| `ver_curso` | Kursseite: aufklappbare Abschnitte, ✓ für Erledigtes, Dateien und Suche |
+| `mensajes` | Unterhaltungen mit Anzahl der ungelesenen Mitteilungen |
+| `ver_conversacion` | Unterhaltung in Sprechblasen, nach Tagen gruppiert |
+| `anuncios` | Neue Ankündigungen mit Kursfilter |
+| `ver_discusion` | Diskussion mit eingerückten Antworten und Anhängen |
+| `notificaciones` | Die Moodle-Glocke mit Filter für Ungelesenes |
+| `mis_grupos` | Deine Gruppen je Kurs mit Mitgliedern |
+| `archivos_privados` | Eigene Dateien nach Ordnern, mit Suche und Sortierung |
+| `confirmar` | Ergebnis der Aktion mit Link zum Nachsehen in Moodle |
+| `preparar_*` | **Vorschau** der Aktion mit Hinweisen und Sperren. Ohne Bestätigungsknopf: Bestätigt wird immer im Chat |
 
-## Qué clientes los muestran
+## Welche Clients sie zeigen
 
-Los que soportan MCP Apps (por ejemplo Claude, ChatGPT y VS Code). En los demás no cambia nada: la
-herramienta devuelve el mismo texto de siempre, y el asistente también lo recibe.
+Alle mit MCP Apps, zum Beispiel Claude, ChatGPT und VS Code. Die übrigen bekommen denselben Inhalt als Text. Auch die KI
+erhält immer den Text.
 
-## Privacidad y seguridad
+## Datenschutz und Sicherheit
 
-- El widget no hace peticiones de red: su política de seguridad (CSP) no permite ningún dominio. Todo lo
-  que muestra llega en el resultado de la herramienta.
-- Esos datos pasan por el mismo filtro que el texto: nunca llevan el token y, en modo anónimo, los
-  compañeros aparecen con su alias.
-- Los botones abren Moodle en el navegador, con la sesión del propio estudiante. Para entregar, el
-  estudiante sube el archivo en Moodle.
-- Ningún widget responde ni muestra preguntas de cuestionarios: solo sus fechas. El modo restringido no
-  tiene widgets.
-- Ningún widget escribe en Moodle. Las acciones (entregar, enviar un mensaje, publicar en un foro…) se
-  siguen confirmando en el chat.
+- Widgets bauen keine Netzwerkverbindungen auf: Ihre Sicherheitsrichtlinie (CSP) erlaubt keine Domain.
+- Ihre Daten laufen durch denselben Filter wie der Text: nie mit Token, im anonymen Modus nur mit Alias.
+- Knöpfe öffnen Moodle im Browser mit deiner eigenen Anmeldung. Dateien lädst du dort hoch.
+- Kein Widget zeigt oder beantwortet Testfragen, und keines ändert etwas in Moodle.

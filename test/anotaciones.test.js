@@ -37,7 +37,7 @@ test("das Claude-Plugin nutzt dieselbe Version wie das Paket", () => {
   const { version } = leer("package.json");
   assert.equal(leer("plugin/.claude-plugin/plugin.json").version, version);
   const args = leer("plugin/.mcp.json").mcpServers["moodle-student-bridge"].args;
-  assert.ok(args.includes(`moodle-student-bridge@${version}`), "npx debe fijar la versión exacta del paquete");
+  assert.ok(args.includes("github:Fafnir125/moodle-student-bridge"), "das Plugin startet diese Fassung, nicht das spanische npm-Paket");
   assert.equal(leer("plugin-remoto/.claude-plugin/plugin.json").version, version);
   assert.equal(leer("manifest.json").icon, "icon.png");
 });

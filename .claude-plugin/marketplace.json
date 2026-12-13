@@ -1,22 +1,22 @@
 {
   "name": "moodle-student-bridge",
   "owner": {
-    "name": "MattSeb15",
-    "url": "https://github.com/MattSeb15"
+    "name": "Fafnir125",
+    "url": "https://github.com/Fafnir125"
   },
   "metadata": {
-    "description": "Moodle Student Bridge: use Claude with your Moodle as a student."
+    "description": "Moodle Student Bridge, deutsche Fassung: Claude mit dem eigenen Moodle nutzen."
   },
   "plugins": [
     {
       "name": "moodle-student-bridge",
       "source": "./plugin",
-      "description": "Deadlines, assignments, grades, attendance, files, forums and messages from your Moodle, with an optional confirmed write mode."
+      "description": "Fristen, Aufgaben, Noten, Anwesenheit, Dateien, Foren und Mitteilungen aus deinem Moodle, mit optionalem Schreibmodus samt Bestätigung."
     },
     {
       "name": "moodle-student-bridge-remote",
       "source": "./plugin-remoto",
-      "description": "Connects Claude to your own Moodle Student Bridge server (Render or similar) by URL; nothing runs on your computer."
+      "description": "Verbindet Claude per URL mit deinem eigenen Server (Render o. Ä.); auf deinem Computer läuft nichts."
     }
   ]
 }

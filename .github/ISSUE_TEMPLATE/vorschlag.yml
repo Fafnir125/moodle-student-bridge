@@ -1,0 +1,16 @@
+name: 💡 Vorschlag
+description: Eine Verbesserung oder ein neues Werkzeug vorschlagen
+labels: [enhancement]
+body:
+  - type: textarea
+    id: anwendungsfall
+    attributes:
+      label: Wofür brauchst du es?
+      description: Was würdest du fragen und was soll passieren?
+    validations:
+      required: true
+  - type: dropdown
+    id: schreibt
+    attributes:
+      label: Ändert es etwas in Moodle?
+      options: ["Nein (nur Lesen)", "Ja (Schreibmodus)"]

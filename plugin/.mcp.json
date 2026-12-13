@@ -2,7 +2,10 @@
   "mcpServers": {
     "moodle-student-bridge": {
       "command": "npx",
-      "args": ["-y", "moodle-student-bridge@1.12.0"],
+      "args": [
+        "-y",
+        "github:Fafnir125/moodle-student-bridge"
+      ],
       "env": {
         "MOODLE_URL": "${user_config.moodle_url}",
         "MOODLE_TOKEN": "${user_config.moodle_token}",

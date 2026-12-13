@@ -1,45 +1,43 @@
-name: 🐛 Bug report / Reportar un error
-description: Something doesn't work as expected / Algo no funciona como debería
+name: 🐛 Fehler melden
+description: Etwas funktioniert nicht wie erwartet
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        ⚠ **Never paste your Moodle token, `.env` or `moodlemobile://token=...` links here.**
-        Also hide classmates' names, grades or emails.
-        ⚠ **Nunca pegues aquí tu token, tu `.env` ni enlaces `moodlemobile://token=...`.**
-        Oculta también nombres, notas o correos de otras personas.
+        ⚠ **Füge hier nie dein Token, deine `.env` oder Links mit `moodlemobile://token=...` ein.**
+        Lass auch Namen, Noten und E-Mail-Adressen anderer weg.
   - type: textarea
-    id: que
+    id: was
     attributes:
-      label: What happened? / ¿Qué pasó?
-      description: What you asked Claude, which tool ran, what you expected and what you got.
+      label: Was ist passiert?
+      description: Was hast du gefragt, welches Werkzeug lief, was hast du erwartet und was kam heraus?
     validations:
       required: true
   - type: textarea
-    id: salida
+    id: ausgabe
     attributes:
-      label: Tool output or error / Salida o error de la herramienta
-      description: Copy the relevant part (redact personal data). / Copia la parte relevante (sin datos personales).
+      label: Ausgabe oder Fehlermeldung
+      description: Nur den wichtigen Teil, ohne persönliche Daten
       render: text
   - type: input
     id: moodle
     attributes:
-      label: Moodle version / Versión de Moodle
-      description: Shown by the `quien_soy` tool (e.g. 4.5.2, 5.1.3)
+      label: Moodle-Version
+      description: Steht in der Ausgabe von `estado_conexion`, z. B. 4.5.2
   - type: dropdown
-    id: cliente
+    id: client
     attributes:
-      label: Client / Cliente
-      options: [Claude Desktop (.mcpb), Claude Code, Other MCP client / Otro]
+      label: Programm
+      options: [Claude Desktop (.mcpb), Claude Code, claude.ai (Remote-Modus), Anderer MCP-Client]
   - type: input
     id: node
     attributes:
-      label: Node.js version / Versión de Node.js
+      label: Node.js-Version
   - type: checkboxes
-    id: privacidad
+    id: datenschutz
     attributes:
-      label: Privacy / Privacidad
+      label: Datenschutz
       options:
-        - label: I removed tokens and other people's personal data / Quité tokens y datos personales de otras personas
+        - label: Ich habe Tokens und persönliche Daten anderer entfernt
           required: true

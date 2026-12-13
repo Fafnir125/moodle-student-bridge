@@ -93,7 +93,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.12.0" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.12.0-de.1" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Werkzeuge für das eigene Moodle von Studierenden. Antworte auf Deutsch, sofern nicht anders gewünscht. Lesende Werkzeuge darfst du frei nutzen. " +

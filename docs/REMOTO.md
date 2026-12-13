@@ -1,189 +1,158 @@
-# Modo remoto: usar el MCP desde claude.ai y el celular
+# Remote-Modus: claude.ai und Handy
 
-En modo remoto, moodle-student-bridge corre como un servidor web y lo conectas a **claude.ai** como un
-*conector personalizado*. Así lo puedes usar desde el navegador y desde la **app de Claude en el
-celular**, sin tener la computadora encendida (si lo despliegas en la nube).
+Im Remote-Modus läuft moodle-student-bridge als Webserver, den du auf **claude.ai** als *benutzerdefinierten Connector*
+einträgst. So nutzt du ihn im Browser und in der **Claude-App am Handy**, in der Cloud auch bei ausgeschaltetem Computer.
 
-> Necesitas que tu plan de Claude permita agregar **conectores personalizados**. Los conectores que
-> agregas en claude.ai también aparecen en la app móvil.
+> Dein Claude-Tarif muss **benutzerdefinierte Connectoren** erlauben.
 
-## Cómo funciona
+## So funktioniert es
 
 ```
-claude.ai / app móvil ──HTTPS──▶ tu servidor (moodle-student-bridge --http) ──▶ tu Moodle
-                         URL con clave secreta          tu token se queda aquí
+claude.ai / App ──HTTPS──▶ dein Server (moodle-student-bridge --http) ──▶ dein Moodle
+                  URL mit geheimem Schlüssel      dein Token bleibt hier
 ```
 
-- Es un servidor **para ti**: tu token de Moodle vive solo en el servidor, nunca viaja a claude.ai.
-- La URL lleva una **clave secreta** larga: `https://tu-dominio/mcp/<MOODLE_REMOTO_CLAVE>`.
-  Quien tenga la URL puede usar tu Moodle (en solo lectura, salvo que actives la escritura):
-  **trátala como una contraseña**.
+- Der Server ist **nur für dich**. Dein Moodle-Token liegt nur dort und geht nie an claude.ai.
+- Die URL enthält einen langen **geheimen Schlüssel**. Wer sie kennt, kann dein Moodle lesen:
+  **Behandle sie wie ein Passwort.**
 
-## 1. Genera tu clave
+## 1. Schlüssel erzeugen
+
+Im Projektordner (siehe [Installation](../README.md#installieren)):
 
 ```bash
-npx moodle-student-bridge --http --nueva-clave
-# MOODLE_REMOTO_CLAVE=...
+node src/index.js --http --nueva-clave
 ```
 
-Guárdala en tu `.env` junto a `MOODLE_URL` y `MOODLE_TOKEN`.
+Trage die ausgegebene Zeile `MOODLE_REMOTO_CLAVE=…` in deine `.env` ein.
 
-## 2. Elige dónde correrlo
+## 2. Wo soll es laufen?
 
-### Opción A — Tu computadora + un túnel (rápido para probar)
+### Möglichkeit A: dein Computer mit Tunnel (zum Ausprobieren)
 
 ```bash
-npm run remoto                       # escucha en http://127.0.0.1:3000
+npm run remoto
+```
+
+```bash
 cloudflared tunnel --url http://localhost:3000
 ```
 
-`cloudflared` te da una URL `https://algo.trycloudflare.com`. Tu conector será:
+`cloudflared` nennt dir eine Adresse wie `https://etwas.trycloudflare.com`. Dein Connector ist dann
+`https://etwas.trycloudflare.com/mcp/<MOODLE_REMOTO_CLAVE>`. Die Adresse ändert sich bei jedem Start.
 
-```
-https://algo.trycloudflare.com/mcp/<MOODLE_REMOTO_CLAVE>
-```
+### Möglichkeit B: Render
 
-Los túneles rápidos cambian de URL en cada arranque y solo funcionan con la PC encendida. Para algo
-fijo, usa un túnel con nombre de Cloudflare o la opción B.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Fafnir125/moodle-student-bridge)
 
-### Opción B — Render con un clic (recomendado)
+1. Lege ein Konto bei [Render](https://render.com) an und klicke auf den Knopf.
+2. Render fragt nach `MOODLE_URL`, `MOODLE_TOKEN` und `MOODLE_REMOTO_CLAVE`. Übernimm sie aus deiner `.env`.
+3. Danach läuft dein Server unter `https://<name>.onrender.com`. Die öffentliche Adresse wird automatisch erkannt.
+4. Dein Connector: `https://<name>.onrender.com/mcp/<MOODLE_REMOTO_CLAVE>`.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MattSeb15/moodle-student-bridge)
+> Im kostenlosen Tarif schläft der Dienst nach etwa 15 Minuten ohne Nutzung ein. Die erste Frage danach kann 30–60 s dauern.
 
-1. Crea una cuenta en [Render](https://render.com) (gratis) y pulsa el botón.
-2. Render lee `render.yaml`, construye el `Dockerfile` y te pide los secretos: `MOODLE_URL`,
-   `MOODLE_TOKEN` y `MOODLE_REMOTO_CLAVE`. Pégalos desde tu `.env`.
-3. Cuando termine, tu servidor queda en `https://<nombre>.onrender.com`. La URL pública se detecta sola
-   (no hace falta `MOODLE_REMOTO_URL_PUBLICA`) y solo se aceptan peticiones a ese dominio.
-4. Tu conector: `https://<nombre>.onrender.com/mcp/<MOODLE_REMOTO_CLAVE>`.
+### Möglichkeit C: andere Cloud oder eigener Server mit Docker
 
-> El plan gratuito de Render "duerme" el servicio tras ~15 minutos sin uso: la primera pregunta después
-> puede tardar unos 30–60 s mientras despierta. Los enlaces de descarga pendientes se pierden al dormir.
+Setze diese Variablen **als Secrets**:
 
-### Opción C — Otra nube con Docker
-
-El repo incluye un `Dockerfile`. En cualquier servicio que ejecute contenedores (Render, Railway,
-Fly.io, un VPS…), configura estas variables **como secretos**:
-
-| Variable | Valor |
+| Variable | Wert |
 |---|---|
-| `MOODLE_URL` | `https://moodle.tu-universidad.edu` |
-| `MOODLE_TOKEN` | tu token |
-| `MOODLE_REMOTO_CLAVE` | la clave del paso 1 |
-| `MOODLE_TZ` | p. ej. `America/Guayaquil` |
-| `MOODLE_REMOTO_URL_PUBLICA` | `https://mi-moodle.onrender.com` (para los enlaces de archivos) |
-| `MOODLE_REMOTO_HOSTS` | tu dominio, p. ej. `mi-moodle.onrender.com` (protección extra) |
+| `MOODLE_URL` | `https://moodle.deine-hochschule.de` |
+| `MOODLE_TOKEN` | dein Token |
+| `MOODLE_REMOTO_CLAVE` | der Schlüssel aus Schritt 1 |
+| `MOODLE_TZ` | z. B. `Europe/Berlin` |
+| `MOODLE_REMOTO_URL_PUBLICA` | `https://mein-moodle.example.de` (für Dateilinks) |
+| `MOODLE_REMOTO_HOSTS` | deine Domain, z. B. `mein-moodle.example.de` (zusätzlicher Schutz) |
 
 ```bash
 docker build -t moodle-student-bridge .
+```
+
+```bash
 docker run -p 3000:3000 --env-file .env moodle-student-bridge
 ```
 
-El contenedor corre sin root, expone `/salud` para los chequeos y escucha en el puerto `PORT`.
+Der Container läuft ohne Root-Rechte, bietet `/salud` für Statusprüfungen und lauscht auf `PORT`.
 
-> Algunos servicios gratuitos "duermen" el contenedor tras un rato sin uso: la primera respuesta puede tardar.
+## 3. In claude.ai verbinden
 
-## 3. Conéctalo en claude.ai
+1. claude.ai → **Einstellungen → Connectoren → Benutzerdefinierten Connector hinzufügen**.
+2. Name `Moodle`, URL `https://deine-domain/mcp/<MOODLE_REMOTO_CLAVE>`.
+3. Fertig. Frag zum Beispiel: *„Was muss ich diese Woche abgeben?“*
 
-1. claude.ai → **Configuración → Conectores → Agregar conector personalizado**.
-2. Nombre: `Moodle`. URL: `https://tu-dominio/mcp/<MOODLE_REMOTO_CLAVE>`.
-3. Listo: pregúntale *"¿qué tengo que entregar esta semana?"* desde la web o desde la app.
+## Dateien am Handy
 
-## Archivos desde el celular
+Der Server sieht keine Dateien auf deinem Handy und kann dort nichts speichern. Downloads laufen über **temporäre Links**
+im Chat, Abgaben direkt in Moodle.
 
-El servidor no puede ver los archivos de tu celular ni guardar cosas en él: en remoto las descargas van
-por **enlaces temporales** que Claude te muestra en el chat, y las entregas se suben en Moodle. Necesitas configurar
-`MOODLE_REMOTO_URL_PUBLICA` con la dirección https de tu servidor.
+**Herunterladen** (`descargar_materiales`, `leer_archivo`, Kalender als `.ics`): Beim Öffnen des Links holt dein Server
+die Datei aus Moodle und reicht sie weiter. Das Token steht nie im Link. Links gelten **einmal** und **15 Minuten**.
 
-**Descargar** (`descargar_materiales`, `leer_archivo`, calendario `.ics`):
+**Abgeben:**
 
-> **Tú:** Pásame los PDF del segundo parcial de Física.
-> **Claude:** 📦 Descargar todo en un ZIP · 📄 Leyes de Kepler.pdf · …
+1. *„Ich möchte meinen Bericht im Physikprojekt abgeben“*: Claude gibt dir den 📤-Link zur Aufgabe in Moodle.
+2. Öffne ihn, melde dich bei Bedarf an und lade die Datei **in Moodle** hoch. Es gelten die Regeln von Moodle.
+3. Danach kannst du fragen: *„Prüfe, ob meine Abgabe angekommen ist.“*
 
-Al abrir el enlace, tu servidor pide el archivo a Moodle y te lo entrega: el token nunca sale del
-servidor ni aparece en el enlace. Los enlaces son de **un solo uso** y caducan a los **15 minutos**.
+Text lässt sich mit Schreibmodus direkt aus dem Chat abgeben. Nutzt deine Hochschule **„Meine Dateien“**, kannst du eine
+Datei auch dort hochladen und sagen: *„Gib Datei X aus meinen Dateien ab.“*
 
-**Entregar** (modo escritura en remoto):
+## Token erneuern, ohne die Einstellungen anzufassen
 
-1. *"Quiero entregar mi informe en el proyecto de Física"* → Claude te da el enlace 📤 de la tarea en
-   Moodle, abierta en modo entrega (`…/mod/assign/view.php?id=…&action=editsubmission`).
-2. Lo abres, inicias sesión si hace falta (Microsoft, Google o usuario y contraseña, como siempre) y
-   subes el archivo **en Moodle**. Moodle aplica sus propias reglas: tipos, tamaño, cantidad y
-   declaración de entrega.
-3. Tu archivo nunca pasa por el servidor del Bridge. Después puedes pedirle a Claude *"revisa mi
-   entrega"* (`ver_tarea`) para confirmar que quedó.
+Läuft das Token ab, sagen dir die Werkzeuge Bescheid. Bitte Claude dann: **„Verbinde Moodle“**. Du bekommst einen Link
+(15 min, einmal nutzbar) zur Seite **Moodle verbinden** auf deinem Server.
 
-El texto en línea sí se puede entregar desde el chat (`preparar_entrega` con `texto`), con vista previa
-y confirmación.
+- **Microsoft, Google oder anderes SSO:** Die Seite hat einen Anmeldeknopf. Danach will Moodle die App über einen Link
+  `moodlemobile://token=…` öffnen. Kopiere ihn (in Chrome und Edge: F12 → Konsole, Meldung *Failed to launch
+  'moodlemobile://…'*) und füge ihn auf der Seite ein. Das geht nur an einem Computer.
+- **Anmeldename und Passwort:** Die Seite fragt danach. Das Passwort wird nur genutzt, um das Token zu holen, und nicht
+  gespeichert.
+- Meldest du dich mit einem **anderen Konto** an, wird das abgelehnt, außer du setzt das Häkchen dafür.
 
-**Alternativa — "Mis archivos privados" de Moodle:** si tu Moodle los tiene, sube el archivo desde la
-app oficial de Moodle (Archivos privados) y pide *"entrega el archivo X de mis archivos privados"*
-(`archivos_privados` + `preparar_entrega` con `privados`). Esto también funciona en modo local.
+Das neue Token gilt **sofort**. Damit es Neustarts übersteht:
 
-## Renovar el token sin tocar la configuración
+- **Render:** Erstelle einen API-Schlüssel und trage ihn als `RENDER_API_KEY` ein. ⚠ Er gibt Zugriff auf dein ganzes
+  Render-Konto; speichere ihn nur dort.
+- **Docker:** `MOODLE_DATOS=/datos` mit dauerhaftem Volume (gespeichert wird in `token.json`).
+- Ohne beides gilt es bis zum nächsten Neustart.
 
-Cuando el token caduca, cualquier herramienta te lo avisa. Pídele a Claude **"conecta Moodle"**: la
-herramienta `conectar_moodle` te da un enlace temporal (15 min, un solo uso) a la página **Conectar
-Moodle** de tu servidor.
+Die Seite gibt es auch unter `https://deine-domain/conectar/<MOODLE_REMOTO_CLAVE>`. Die URL des Connectors bleibt gleich.
 
-- **Si tu universidad usa Microsoft, Google u otro SSO:** la página tiene un botón para iniciar sesión.
-  Después Moodle intenta abrir la app oficial con un enlace `moodlemobile://token=…`: cópialo (en Chrome
-  o Edge aparece en F12 → Console como *Failed to launch 'moodlemobile://…'*) y pégalo en la página. El
-  servidor comprueba que el enlace venga de ese mismo inicio de sesión. Desde el celular el navegador no
-  muestra ese enlace: hazlo desde una computadora.
-- **Si tu Moodle tiene usuario y contraseña:** la página los pide. La contraseña solo se usa para pedirle
-  el token a Moodle; no se guarda.
-- Si el inicio de sesión es de **otra cuenta**, se rechaza salvo que marques la casilla.
+## Unterschiede
 
-El token nuevo se usa **al instante**. Para que sobreviva a reinicios:
-
-- **Render:** crea una API key (Account Settings → API Keys) y agrégala como `RENDER_API_KEY` en
-  Environment. El servidor actualiza `MOODLE_TOKEN` y lanza un redeploy solo.
-  ⚠ La API key de Render da acceso a toda tu cuenta de Render: guárdala solo ahí.
-- **Docker en otro lado:** `MOODLE_DATOS=/datos` con un volumen persistente (se guarda en `token.json`).
-- Sin ninguna de las dos, el token nuevo dura hasta el próximo reinicio.
-
-Si Claude no puede responder, la página también está en `https://tu-dominio/conectar/<MOODLE_REMOTO_CLAVE>`.
-La URL del conector de claude.ai **no cambia**.
-
-## Qué cambia en remoto
-
-| | Local | Remoto |
+| | Lokal | Remote |
 |---|---|---|
-| Herramientas de lectura, asistencia, comandos rápidos | ✅ | ✅ |
-| `descargar_materiales` | guarda en Descargas | 🔗 enlace a ZIP y a cada archivo |
-| `leer_archivo` | texto + guarda en Descargas | texto + 🔗 enlace al original |
-| Exportar `.ics` | guarda el archivo | 🔗 enlace (o `suscripcion=true`, que se actualiza solo) |
-| Entregar archivos | rutas de tu PC o archivos privados | 📤 enlace de entrega en Moodle o archivos privados |
-| Modo escritura | `MOODLE_ESCRITURA=1` | además `MOODLE_REMOTO_ESCRITURA=1` |
-| Modo restringido (cuestionarios) | sus tres llaves | además `MOODLE_REMOTO_ESCRITURA=1` y `MOODLE_REMOTO_RESTRINGIDO=1` |
+| Lesen, Anwesenheit, Schnellbefehle | ✅ | ✅ |
+| `descargar_materiales` | speichert in Downloads | 🔗 Link zum ZIP und zu jeder Datei |
+| `leer_archivo` | Text + speichert in Downloads | Text + 🔗 Link zum Original |
+| `.ics` exportieren | speichert die Datei | 🔗 Link oder Abo |
+| Dateien abgeben | Pfade auf deinem Computer oder eigene Moodle-Dateien | 📤 Link zur Abgabe oder eigene Moodle-Dateien |
+| Schreibmodus | `MOODLE_ESCRITURA=1` | zusätzlich `MOODLE_REMOTO_ESCRITURA=1` |
+| Eingeschränkter Modus | drei Einstellungen | zusätzlich `MOODLE_REMOTO_ESCRITURA=1` und `MOODLE_REMOTO_RESTRINGIDO=1` |
 
-## Seguridad
+## Sicherheit
 
-- **Solo lectura por defecto.** En remoto, la escritura exige **dos** variables: `MOODLE_ESCRITURA=1`
-  y `MOODLE_REMOTO_ESCRITURA=1`. Aun así, cada acción pide vista previa y tu confirmación.
-- La clave se compara en tiempo constante; una clave incorrecta da el mismo 404 que cualquier ruta
-  inexistente.
-- Límite de 120 peticiones por minuto por IP (`MOODLE_REMOTO_LIMITE`) y 1 MB por petición.
-- Las sesiones caducan tras 30 minutos sin uso.
-- Los registros nunca muestran la clave (salvo una temporal) ni el contenido de las peticiones.
-- Enlaces de descarga: identificador aleatorio de 144 bits, de un solo uso, caducan a los 15 min, solo
-  archivos de tu propio Moodle. No compartas los enlaces mientras estén vigentes.
-- El servidor no recibe archivos: las entregas se suben directamente en Moodle.
-- Si se filtra la URL: cambia `MOODLE_REMOTO_CLAVE`, reinicia y actualiza el conector. Si crees que
-  también se expuso tu token de Moodle, regénéralo.
+- **Standardmäßig nur Lesen.** Schreiben braucht **zwei** Variablen und für jede Aktion Vorschau und Bestätigung.
+- Ein falscher Schlüssel ergibt dieselbe 404-Seite wie jede unbekannte Adresse.
+- Höchstens 120 Anfragen pro Minute und IP (`MOODLE_REMOTO_LIMITE`), 1 MB pro Anfrage.
+- Sitzungen enden nach 30 Minuten ohne Nutzung.
+- Protokolle enthalten weder den Schlüssel (außer einem temporären) noch Inhalte.
+- Teile Download-Links nicht, solange sie gültig sind.
+- Ist die URL bekannt geworden: `MOODLE_REMOTO_CLAVE` ändern, neu starten, Connector anpassen. Im Zweifel auch das
+  Moodle-Token erneuern.
 
-## Variables
+## Variablen
 
-| Variable | Uso |
+| Variable | Zweck |
 |---|---|
-| `MOODLE_REMOTO_CLAVE` | Clave secreta de la URL (≥ 32 caracteres) |
-| `MOODLE_REMOTO_URL_PUBLICA` | Dirección https de tu servidor, para los enlaces de archivos (en Render, Railway y Fly se detecta sola) |
-| `PORT` / `MOODLE_REMOTO_PUERTO` | Puerto (por defecto 3000) |
-| `HOST` / `MOODLE_REMOTO_HOST` | Interfaz (por defecto `127.0.0.1`; en contenedores `0.0.0.0`) |
-| `MOODLE_REMOTO_HOSTS` | Dominios permitidos en la cabecera Host (anti DNS rebinding) |
-| `MOODLE_REMOTO_LIMITE` | Peticiones por minuto por IP (por defecto 120) |
-| `RENDER_API_KEY` | Para guardar en Render el token renovado desde la página Conectar Moodle |
-| `MOODLE_DATOS` | Carpeta persistente para guardar el token renovado (Docker con volumen) |
-| `MOODLE_REMOTO_ESCRITURA` | `1` para permitir escritura en remoto (además de `MOODLE_ESCRITURA=1`) |
-| `MOODLE_REMOTO_RESTRINGIDO` | `1` para permitir el modo restringido en remoto (además de sus tres llaves y la escritura remota) |
+| `MOODLE_REMOTO_CLAVE` | Geheimer Schlüssel der URL (mindestens 32 Zeichen) |
+| `MOODLE_REMOTO_URL_PUBLICA` | https-Adresse deines Servers für Dateilinks (bei Render, Railway und Fly automatisch) |
+| `PORT` / `MOODLE_REMOTO_PUERTO` | Port (Standard 3000) |
+| `HOST` / `MOODLE_REMOTO_HOST` | Schnittstelle (Standard `127.0.0.1`, in Containern `0.0.0.0`) |
+| `MOODLE_REMOTO_HOSTS` | Erlaubte Domains (Schutz vor DNS-Rebinding) |
+| `MOODLE_REMOTO_LIMITE` | Anfragen pro Minute und IP (Standard 120) |
+| `RENDER_API_KEY` | Speichert das erneuerte Token in Render |
+| `MOODLE_DATOS` | Dauerhafter Ordner für das erneuerte Token |
+| `MOODLE_REMOTO_ESCRITURA` | `1` erlaubt Schreiben (zusätzlich zu `MOODLE_ESCRITURA=1`) |
+| `MOODLE_REMOTO_RESTRINGIDO` | `1` erlaubt den eingeschränkten Modus |

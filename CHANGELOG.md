@@ -1,4 +1,37 @@
-# Changelog
+# Änderungen
+
+## 1.12.0-de.1 — 2026-12-13 (deutsche Fassung)
+
+Grundlage ist Version 1.12.0 des [Originals von MattSeb15](https://github.com/MattSeb15/moodle-student-bridge).
+
+**Deutsch**
+
+- Alle Ausgaben, Widgets, Schnellbefehle, Fehlermeldungen, Remote-Seiten und Anleitungen. Datum und Uhrzeit im deutschen Format.
+- Erkennt Termintitel, Anwesenheitsstatus und Anmelde-Hinweise deutscher Moodles; spanische und englische funktionieren weiter.
+- Aliase im anonymen Modus heißen `Studi-XXXX` (`Estudiante-XXXX` wird weiterhin verstanden).
+- Namen von Werkzeugen, Parametern und Einstellungen sind unverändert.
+
+**Schneller**
+
+- PDF: Es werden nur die Seiten verarbeitet, die ausgegeben werden. Vorher wurde immer das ganze Dokument zweimal durchlaufen.
+- Zuletzt gelesene Dateien bleiben 10 Minuten im Arbeitsspeicher (höchstens 40 MB): „lies weiter“ lädt nicht neu.
+- Gleiche Abfragen, die gleichzeitig anfallen, gehen nur einmal an Moodle. Höchstens 10 Abfragen laufen zugleich.
+- Anwesenheit, Suche, Downloads, Bücher, Erinnerungen und die Aliase arbeiten gleichzeitig statt nacheinander.
+- Anonymer Modus: Pro Text werden nur die Namensregeln geprüft, die überhaupt passen können.
+- PDF- und Word-Bibliotheken werden erst bei Bedarf geladen; Widgets belegen weniger Arbeitsspeicher.
+- Beim Ausblenden nicht unterstützter Werkzeuge bekommt der Client eine Mitteilung statt einer pro Werkzeug.
+
+**Behoben**
+
+- Die Suche in Dateien liest eine aktualisierte Datei neu, statt den alten Text zu verwenden.
+
+**Fork**
+
+- Das Plugin startet diese Fassung von GitHub; der Release-Workflow veröffentlicht nichts auf npm.
+
+---
+
+Ab hier folgt das unveränderte Änderungsprotokoll des Originals (spanisch).
 
 ## Sin publicar
 

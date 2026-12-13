@@ -1,38 +1,36 @@
-# Moodle Student Bridge · Claude plugin
+# Moodle Student Bridge · Claude-Plugin (deutsche Fassung)
 
 ![Moodle Student Bridge](logo.png)
 
-Use Claude with your own Moodle account as a student. Ask for your upcoming deadlines, the details of an assignment, your grades and attendance, course files (Word, Excel and PDF, including scanned pages), announcements, forum discussions and messages. In apps that show MCP Apps, many answers come with compact interactive widgets.
+Nutze Claude mit deinem eigenen Moodle: Fristen, Aufgaben, Noten, Anwesenheit, Kursdateien (Word, Excel und PDF, auch
+gescannt), Ankündigungen, Foren und Mitteilungen. Viele Antworten kommen als interaktive Widgets.
 
-This plugin starts the open-source [Moodle Student Bridge](https://github.com/MattSeb15/moodle-student-bridge) MCP server on your computer with `npx`, pinned to an exact version published on npm with provenance. It is not affiliated with or endorsed by Moodle Pty Ltd.
+Das Plugin startet den quelloffenen MCP-Server auf deinem Computer. `npx` lädt ihn dafür direkt aus
+[diesem GitHub-Repo](https://github.com/Fafnir125/moodle-student-bridge). Es ist nicht mit Moodle Pty Ltd verbunden.
 
-## Install
+## Installieren
 
 In Claude Code:
 
 ```
-/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge
+/plugin install moodle-student-bridge --marketplace Fafnir125/moodle-student-bridge
 ```
 
-When the plugin is enabled, Claude asks for:
+Danach fragt Claude nach:
 
-- **Moodle URL**: your site, for example `https://moodle.my-university.edu`.
-- **Mobile app token**: your personal token for the `moodle_mobile_app` service. It is stored in your system's secure credential store. The [main README](https://github.com/MattSeb15/moodle-student-bridge#readme) explains how to get it.
-- Optional: time zone, write mode, anonymous mode, scanned PDF pages per read and minimum attendance.
+- **Adresse deines Moodle**, z. B. `https://moodle.deine-hochschule.de`
+- **Token der mobilen App**: Es wird im sicheren Speicher deines Systems abgelegt. Wie du es bekommst, steht im
+  [README](https://github.com/Fafnir125/moodle-student-bridge#1-token-holen).
+- optional Zeitzone, Schreibmodus, anonymer Modus, gescannte PDF-Seiten pro Aufruf und Mindestanwesenheit
 
-Node.js 20.12 or later is required.
+Nötig sind Node.js ab 20.12 und Git.
 
-## What it does and what it connects to
+## Was es tut
 
-- It reads your Moodle data only when Claude calls one of its tools, using Moodle's official web-service API and your own token.
-- It connects only to the Moodle URL you enter (and to the npm registry, once, to download the pinned package).
-- It is read-only by default. If you turn on write mode, every change (submissions, messages, forum posts, attendance) is a two-step action: a preview with every warning, then an explicit confirmation code. Nothing is changed without your approval.
-- It keeps a local history of confirmed write actions, without the token, in `~/.moodle-student-bridge/historial.jsonl`.
+- Es liest deine Moodle-Daten nur, wenn Claude ein Werkzeug aufruft, mit deinem eigenen Token.
+- Es verbindet sich nur mit deinem Moodle, dazu zum Herunterladen mit GitHub und der npm-Registry.
+- Standardmäßig wird nur gelesen. Im Schreibmodus braucht jede Änderung Vorschau und Bestätigungscode.
+- Bestätigte Aktionen stehen ohne Token in `~/.moodle-student-bridge/historial.jsonl`.
 
-## Privacy Policy
-
-Moodle Student Bridge has no backend run by the author, no analytics and no telemetry. Your token and your Moodle data go only to your Moodle site and to the AI client you use. The full policy covers data collection, use and storage, third-party sharing, retention and contact: [PRIVACY.md](https://github.com/MattSeb15/moodle-student-bridge/blob/main/PRIVACY.md).
-
-## Support and license
-
-Report problems at <https://github.com/MattSeb15/moodle-student-bridge/issues>. MIT license.
+[Datenschutz](https://github.com/Fafnir125/moodle-student-bridge/blob/main/PRIVACY.md) ·
+[Probleme melden](https://github.com/Fafnir125/moodle-student-bridge/issues) · MIT-Lizenz, Original von MattSeb15

@@ -1,36 +1,38 @@
-# Compatibilidad entre universidades
+# Kompatibilität zwischen Hochschulen
 
-Cada universidad tiene su versión de Moodle y decide qué funciones habilita para la app móvil. Por eso
-una herramienta que funciona en un aula puede no estar disponible en otra.
+Jede Hochschule hat ihre eigene Moodle-Version und entscheidet, was für die mobile App freigegeben ist. Deshalb kann
+ein Werkzeug an einer Hochschule funktionieren und an einer anderen fehlen.
 
-## Cómo se adapta el Bridge
+## So passt sich die Bridge an
 
-- **Al conectar**, el Bridge lee `core_webservice_get_site_info`: la versión de Moodle y la lista de
-  funciones que admite tu token.
-- **Oculta las herramientas que no funcionarían** en tu aula (por ejemplo `calificaciones` si tu
-  universidad no habilitó el informe de notas para la app). Así el asistente no las intenta usar.
-  Para verlas igual, pon `MOODLE_OCULTAR_NO_SOPORTADAS=0`.
-- **`estado_conexion`** muestra qué funciona, qué falta y qué herramientas quedaron ocultas.
-- **Mensajes claros**: si una función falla porque tu Moodle no la tiene, porque el profesor la
-  restringió o por falta de permisos, el error lo dice, en vez de culpar al token.
-- Si cambias de sitio (`cambiar_sitio`), se vuelve a ajustar la lista.
-- Las acciones de escritura siguen el patrón **preparar → confirmar** en todos los sitios.
+- **Beim Verbinden** liest sie die Moodle-Version und die Liste der Funktionen, die dein Token nutzen darf.
+- **Was nicht funktionieren würde, wird ausgeblendet**, damit die KI es gar nicht erst versucht. Mit
+  `MOODLE_OCULTAR_NO_SOPORTADAS=0` siehst du trotzdem alles.
+- **`estado_conexion`** zeigt, was geht, was fehlt und was ausgeblendet ist.
+- **Klare Meldungen:** Fehlt eine Funktion, ist sie gesperrt oder fehlen Rechte, steht das im Fehler.
+- Beim Wechsel der Seite (`cambiar_sitio`) wird die Liste neu angepasst.
 
-Requisito único: que tu universidad tenga habilitado el acceso desde la **app oficial de Moodle**.
-Prueba rápida: si la app de Moodle funciona con tu aula, el Bridge también.
+Einzige Voraussetzung ist der Zugriff über die **offizielle Moodle-App**. Schnelltest: Funktioniert die App mit deinem
+Moodle, funktioniert auch die Bridge.
 
-## Universidades probadas
+## Sprache des Moodle
 
-| Universidad / institución | Versión de Moodle | Inicio de sesión | Qué funciona | Notas | Probado |
-|---|---|---|---|---|---|
-| Universidad Técnica de Ambato (UTA) | — | Microsoft (SSO) | Funciona (aula del autor del proyecto) | Falta completar la versión con `estado_conexion` | 2026 |
+Die Ausgaben sind deutsch, egal in welcher Sprache dein Moodle läuft. Texte, die direkt aus Moodle kommen (Aufgaben,
+Status, Fehlermeldungen), bleiben, wie sie sind. Termintitel, Anwesenheitsstatus und Anmelde-Hinweise werden auf
+Deutsch, Spanisch und Englisch erkannt.
 
-¿Probaste el Bridge en tu aula? Abre un issue con la plantilla **"Compatibilidad de mi aula"** y
-pega el resultado de `estado_conexion` (sin tu nombre ni tu token). Lo agregamos a la tabla.
+## Getestete Hochschulen
 
-## Problemas conocidos
+| Hochschule | Moodle-Version | Anmeldung | Was funktioniert | Getestet |
+|---|---|---|---|---|
+| Universidad Técnica de Ambato (Original, spanisch) | – | Microsoft (SSO) | funktioniert, laut Originalprojekt | 2026 |
 
-- **Asistencia** necesita el plugin `mod_attendance` en el aula; si no está, la herramienta avisa.
-- **Archivos privados** solo funciona si la universidad los tiene activados.
-- **Token con SSO** (Microsoft/Google): hoy hay que copiar el enlace `moodlemobile://token=…` desde
-  una computadora. Ver [REMOTO.md](REMOTO.md#renovar-el-token-sin-tocar-la-configuración).
+Die deutsche Fassung wurde bisher nur mit einem nachgebauten Moodle getestet. Rückmeldungen sind willkommen: Füge in
+einem Issue die Ausgabe von `estado_conexion` ein, **ohne Namen und ohne Token**.
+
+## Bekannte Einschränkungen
+
+- **Anwesenheit** braucht das Plugin `mod_attendance`; fehlt es, sagt das Werkzeug Bescheid.
+- **Eigene Dateien** gehen nur, wenn die Hochschule sie aktiviert hat.
+- **Token mit SSO** (Microsoft/Google): Der Link `moodlemobile://token=…` muss an einem Computer kopiert werden. Siehe
+  [REMOTO.md](REMOTO.md#token-erneuern-ohne-die-einstellungen-anzufassen).

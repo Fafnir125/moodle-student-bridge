@@ -1,7 +1,8 @@
 {
   "name": "moodle-student-bridge",
-  "version": "1.12.0",
-  "description": "MCP bridge for students: connect Claude, Gemini, ChatGPT or any MCP client to your Moodle courses, assignments, quizzes, files and grades using your own mobile-app token — no admin-issued API token needed.",
+  "version": "1.12.0-de.1",
+  "private": true,
+  "description": "MCP-Server für Studierende (deutsche Fassung): verbindet Claude, Gemini, ChatGPT und andere MCP-Clients mit dem eigenen Moodle, ganz ohne API-Token der Hochschule.",
   "keywords": [
     "attendance",
     "chatgpt",
@@ -32,7 +33,6 @@
     "manifest.json",
     "icon.png",
     "README.md",
-    "README.es.md",
     "docs",
     "!docs/img",
     "PRIVACY.md",
@@ -64,11 +64,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/MattSeb15/moodle-student-bridge.git"
+    "url": "git+https://github.com/Fafnir125/moodle-student-bridge.git"
   },
-  "homepage": "https://github.com/MattSeb15/moodle-student-bridge#readme",
+  "homepage": "https://github.com/Fafnir125/moodle-student-bridge#readme",
   "bugs": {
-    "url": "https://github.com/MattSeb15/moodle-student-bridge/issues"
+    "url": "https://github.com/Fafnir125/moodle-student-bridge/issues"
   },
   "author": "MattSeb15"
 }

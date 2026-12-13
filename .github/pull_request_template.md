@@ -1,12 +1,12 @@
-## What / Qué cambia
+## Was sich ändert
 
-## How I tested it / Cómo lo probé
+## Wie ich es getestet habe
 
-- [ ] `npm test` passes
-- [ ] Tried against a real Moodle (version: ___) / Probado con un Moodle real (versión: ___)
-- [ ] Write actions follow the `preparar_*` → `confirmar` pattern and are tested with the mocked Moodle
+- [ ] `npm test` läuft durch
+- [ ] Mit einem echten Moodle ausprobiert (Version: ___)
+- [ ] Schreibaktionen folgen dem Ablauf `preparar_*` → `confirmar` und sind mit dem nachgebauten Moodle getestet
 
-## Checklist
+## Checkliste
 
-- [ ] No tokens, `.env` or other people's personal data in code, tests or screenshots
-- [ ] README / manifest updated if I added or renamed a tool
+- [ ] Keine Tokens, `.env` oder persönlichen Daten in Code, Tests oder Bildern
+- [ ] README und Manifest angepasst, falls ein Werkzeug neu ist oder anders heißt

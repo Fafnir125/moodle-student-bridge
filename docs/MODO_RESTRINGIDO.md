@@ -1,77 +1,52 @@
-# Modo restringido: cuestionarios / Restricted mode: quizzes
+# Eingeschränkter Modus: Tests
 
-> 🇪🇸 **Léelo completo antes de activarlo.** 🇬🇧 English summary at the end.
+> **Lies das ganz, bevor du ihn aktivierst.**
 
-## Para qué existe
+## Wofür es ihn gibt
 
-El modo restringido existe para **desarrollo, investigación y demostración**: mostrar que un servidor
-MCP puede manejar de principio a fin un flujo complejo de Moodle (iniciar un intento, navegar sus páginas,
-guardar respuestas y enviarlo) con confirmaciones, límites y registro. **No existe para ayudarte a
-responder evaluaciones**, y está diseñado para que no pueda hacerlo.
+Der eingeschränkte Modus dient **Entwicklung, Forschung und Vorführung**. Er zeigt, dass ein MCP-Server einen
+komplizierten Ablauf in Moodle von Anfang bis Ende bedienen kann (Versuch starten, blättern, Antworten speichern,
+abschicken), mit Bestätigungen, Grenzen und Protokoll. **Er ist nicht dazu da, dir bei Prüfungen zu helfen**, und so
+gebaut, dass er es nicht kann.
 
-**Usos aceptables:**
-- Cuestionarios de práctica que no cuentan para la nota.
-- Un Moodle de pruebas propio (por ejemplo, en Docker) o un curso sandbox.
-- Evaluaciones en las que el profesor haya autorizado expresamente, y por escrito, el uso de esta
-  herramienta.
+**Vertretbare Nutzung:**
+- Übungstests, die nicht in die Note eingehen
+- ein eigenes Test-Moodle (z. B. in Docker) oder ein Übungskurs
+- Prüfungen, bei denen die Lehrperson dieses Werkzeug ausdrücklich und schriftlich erlaubt hat
 
-Cualquier otro uso es **decisión y responsabilidad exclusiva del estudiante**.
+Jede andere Nutzung ist **allein deine Entscheidung und Verantwortung**.
 
-## Cómo impide que la IA te ayude
+## Wie verhindert wird, dass die KI hilft
 
-- **Modo ciego.** Durante un intento, el asistente **nunca recibe el enunciado ni el texto de las
-  opciones**. Solo ve la estructura: número de pregunta, tipo, letras de las opciones (`a, b, c…`) y qué
-  está marcado. Tú lees las preguntas en Moodle (la herramienta te da el enlace) y le dices qué letra
-  marcar.
-- **Sin sondeos.** No acepta coincidencias parciales y sus mensajes de error no muestran las opciones.
-  Al confirmar una respuesta solo repite la letra; en emparejamiento y texto libre, ni eso.
-- **Instrucciones al asistente.** Se le prohíbe pedirte que copies las preguntas, y si las pegas o las
-  describes, no debe responderlas, sugerir, razonar ni dar pistas.
-- **Aceptación de riesgos en cada intento.** Antes de generar el código para iniciar, la herramienta
-  muestra los riesgos de abajo y exige que los aceptes expresamente (`acepto_riesgos`).
-- **Llaves.** Desactivado por defecto: `MOODLE_MODO_RESTRINGIDO=1` + `MOODLE_ESCRITURA=1` +
-  `MOODLE_ACEPTO_RESPONSABILIDAD=si`; en el servidor remoto además `MOODLE_REMOTO_ESCRITURA=1` y
-  `MOODLE_REMOTO_RESTRINGIDO=1`. No se activa desde el formulario de Claude Desktop.
-- **No esquiva nada.** Safe Exam Browser, ventana segura y supervisión (proctoring) bloquean el modo; la
-  contraseña solo puede ser la que dio el profesor; si Moodle impide el acceso, se respeta.
-- **Confirmación en dos pasos** para iniciar (consume un intento y arranca el reloj) y para enviar
-  (definitivo). Todo queda en el historial local.
+- **Blindmodus.** Während eines Versuchs bekommt die KI **nie den Fragetext oder den Text der Antworten**. Sie sieht nur
+  Nummer, Fragetyp, Buchstaben der Antworten (`a, b, c …`) und was markiert ist. Du liest die Fragen in Moodle und
+  nennst den Buchstaben.
+- **Kein Herantasten.** Teiltreffer werden nicht angenommen, und Fehlermeldungen verraten keine Antworten.
+- **Anweisungen an die KI.** Sie darf dich nicht bitten, Fragen zu kopieren. Fügst du welche ein, darf sie nicht
+  antworten, nichts vorschlagen und keine Hinweise geben.
+- **Risiken bei jedem Versuch annehmen.** Vor dem Start werden die Risiken gezeigt; du musst ihnen ausdrücklich
+  zustimmen (`acepto_riesgos`).
+- **Mehrfach gesichert.** Standardmäßig aus. Nötig sind `MOODLE_MODO_RESTRINGIDO=1`, `MOODLE_ESCRITURA=1` und
+  `MOODLE_ACEPTO_RESPONSABILIDAD=si`; auf einem Remote-Server zusätzlich `MOODLE_REMOTO_ESCRITURA=1` und
+  `MOODLE_REMOTO_RESTRINGIDO=1`. Im Formular von Claude Desktop lässt er sich nicht einschalten.
+- **Nichts wird umgangen.** Safe Exam Browser, sicheres Fenster und Prüfungsaufsicht (Proctoring) sperren den Modus. Als
+  Kennwort gilt nur das von der Lehrperson.
+- **Zwei Schritte** für Start (verbraucht einen Versuch, die Uhr läuft) und Abschicken (endgültig). Alles wird lokal
+  protokolliert.
 
-Ninguna barrera es perfecta: si copias las preguntas a otra IA por tu cuenta, este programa no puede
-impedirlo. Eso es exactamente lo que los reglamentos académicos sancionan.
+Keine Schranke ist perfekt: Kopierst du Fragen selbst in eine andere KI, kann dieses Programm das nicht verhindern.
+Genau das ahnden Prüfungsordnungen.
 
-## Riesgos que asumes
+## Risiken, die du trägst
 
-1. **Sanciones académicas.** Muchas instituciones consideran falta grave usar IA o herramientas externas
-   en una evaluación: anulación del examen, reprobar la materia, suspensión o expulsión, aunque la IA no
-   haya respondido nada.
-2. **Rastro en Moodle.** Los intentos hechos desde este puente quedan registrados como hechos por el
-   servicio web / app móvil, con fecha, hora e IP. El profesor y la institución pueden verlo.
-3. **Pérdida del intento.** Un fallo de red, de Moodle o de este programa puede dejar el intento
-   incompleto o enviarlo con respuestas sin guardar. El reloj no se detiene. No hay garantía de
-   funcionamiento (licencia MIT, software "tal cual").
-4. **Datos a terceros.** Lo que escribas en el chat, incluidas tus respuestas, se envía al proveedor del
-   asistente de IA. Copiar el contenido de un examen fuera de Moodle puede violar las normas del curso o
-   los derechos del profesor.
-5. **Responsabilidad.** Los autores y colaboradores no se hacen responsables de ningún uso de este modo
-   ni de sus consecuencias. Al activarlo y aceptar los riesgos, asumes la responsabilidad total.
+1. **Folgen im Studium.** Viele Hochschulen werten KI oder externe Werkzeuge in Prüfungen als schweren Verstoß: nicht
+   bestandene Prüfung, nicht bestandener Kurs oder Ausschluss, auch wenn die KI nichts beantwortet hat.
+2. **Spuren in Moodle.** Solche Versuche erscheinen als Zugriff über den Webservice oder die mobile App, mit Datum,
+   Uhrzeit und IP-Adresse. Lehrende und Hochschule können das sehen.
+3. **Verlust des Versuchs.** Ein Fehler im Netz, in Moodle oder im Programm kann den Versuch unvollständig lassen. Die
+   Uhr läuft weiter. Es gibt keine Garantie (MIT-Lizenz).
+4. **Daten an Dritte.** Was du in den Chat schreibst, geht an den Anbieter der KI. Prüfungsinhalte aus Moodle zu
+   kopieren kann gegen Regeln oder Rechte verstoßen.
+5. **Haftung.** Die Autorinnen, Autoren und Mitwirkenden haften nicht für die Nutzung dieses Modus und ihre Folgen.
 
-## Futuro
-
-Está previsto que este modo quede disponible solo para ciertos usuarios cuando exista un plan premium,
-con controles adicionales.
-
----
-
-## English summary
-
-Restricted mode exists **only for development, research and demonstrating** what an MCP server can do
-with a complex Moodle workflow. It is designed **not** to help you answer: during an attempt the AI
-**never receives the question text or the option text** ("blind mode"); it only sees question numbers,
-types, option letters and what is marked. You read the questions in Moodle and tell it which letter to
-mark. Every attempt requires explicit acceptance of the risks above (academic sanctions, Moodle logs
-showing web-service use, losing the attempt, data sent to the AI provider). It is off by default, needs
-three keys (five on the remote server), never bypasses Safe Exam Browser, secure window, proctoring or
-passwords, and asks for confirmation to start and to submit. **Use is the student's sole
-responsibility; the authors accept no liability.** Acceptable uses: practice quizzes, your own test
-Moodle, or assessments where the teacher has explicitly authorised it in writing.
+Zum Lernen brauchst du ihn nicht: `revisar_intento` zeigt beendete Versuche. Stand: **Beta**.

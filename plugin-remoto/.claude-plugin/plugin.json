@@ -1,25 +1,32 @@
 {
   "name": "moodle-student-bridge-remote",
-  "displayName": "Moodle Student Bridge",
-  "version": "1.12.0",
-  "description": "Use Claude with your Moodle as a student through your own Moodle Student Bridge server: deadlines, assignments, grades, attendance, course files, forums and messages, with interactive widgets.",
+  "displayName": "Moodle Student Bridge (Deutsch)",
+  "version": "1.12.0-de.1",
+  "description": "Claude über deinen eigenen Moodle-Student-Bridge-Server mit deinem Moodle nutzen: Fristen, Aufgaben, Noten, Anwesenheit, Kursdateien, Foren und Mitteilungen, mit interaktiven Widgets.",
   "author": {
     "name": "MattSeb15",
     "url": "https://github.com/MattSeb15"
   },
-  "homepage": "https://github.com/MattSeb15/moodle-student-bridge/blob/main/docs/REMOTO.md",
-  "repository": "https://github.com/MattSeb15/moodle-student-bridge",
+  "homepage": "https://github.com/Fafnir125/moodle-student-bridge/blob/main/docs/REMOTO.md",
+  "repository": "https://github.com/Fafnir125/moodle-student-bridge",
   "license": "MIT",
-  "keywords": ["moodle", "students", "lms", "assignments", "grades", "education"],
+  "keywords": [
+    "moodle",
+    "students",
+    "lms",
+    "assignments",
+    "grades",
+    "education"
+  ],
   "icon": "./logo.png",
-  "documentationUrl": "https://github.com/MattSeb15/moodle-student-bridge/blob/main/docs/REMOTO.md",
-  "supportUrl": "https://github.com/MattSeb15/moodle-student-bridge/issues",
-  "privacyPolicyUrl": "https://github.com/MattSeb15/moodle-student-bridge/blob/main/PRIVACY.md",
+  "documentationUrl": "https://github.com/Fafnir125/moodle-student-bridge/blob/main/docs/REMOTO.md",
+  "supportUrl": "https://github.com/Fafnir125/moodle-student-bridge/issues",
+  "privacyPolicyUrl": "https://github.com/Fafnir125/moodle-student-bridge/blob/main/PRIVACY.md",
   "userConfig": {
     "connector_url": {
       "type": "string",
-      "title": "Your server URL",
-      "description": "The full URL of your own Moodle Student Bridge server, secret key included: https://<your-server>/mcp/<MOODLE_REMOTO_CLAVE>",
+      "title": "URL deines Servers",
+      "description": "Vollständige URL deines eigenen Servers samt geheimem Schlüssel: https://<dein-server>/mcp/<MOODLE_REMOTO_CLAVE>",
       "sensitive": true,
       "required": true
     }

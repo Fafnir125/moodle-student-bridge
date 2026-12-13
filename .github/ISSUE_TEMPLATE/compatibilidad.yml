@@ -1,45 +1,44 @@
-name: 🏫 Compatibilidad de mi aula / My Moodle compatibility
-description: Cuéntanos cómo funciona el Bridge en tu universidad / Tell us how the Bridge works at your school
-labels: [compatibilidad]
+name: 🏫 Kompatibilität mit meinem Moodle
+description: Erzähl, wie es an deiner Hochschule funktioniert
+labels: [kompatibilität]
 body:
   - type: markdown
     attributes:
       value: |
-        ⚠ **Nunca pegues aquí tu token, tu `.env` ni enlaces `moodlemobile://token=...`.** Quita tu nombre del resultado.
-        ⚠ **Never paste your token, `.env` or `moodlemobile://token=...` links here.** Remove your name from the output.
+        ⚠ **Füge hier nie dein Token, deine `.env` oder Links mit `moodlemobile://token=...` ein.** Entferne deinen Namen aus der Ausgabe.
   - type: input
-    id: institucion
+    id: hochschule
     attributes:
-      label: Universidad o institución / School
-      description: Nombre y país / Name and country
+      label: Hochschule
+      description: Name und Land
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Versión de Moodle / Moodle version
-      description: La muestra `estado_conexion` (p. ej. 4.1.9) / Shown by `estado_conexion`
+      label: Moodle-Version
+      description: Steht in der Ausgabe von `estado_conexion`, z. B. 4.5.2
   - type: dropdown
-    id: login
+    id: anmeldung
     attributes:
-      label: Inicio de sesión / Sign-in
-      options: [Microsoft (SSO), Google (SSO), Usuario y contraseña / Username and password, Otro / Other]
+      label: Anmeldung
+      options: [Microsoft (SSO), Google (SSO), Anderes SSO (z. B. Shibboleth), Anmeldename und Passwort]
   - type: textarea
-    id: estado
+    id: status
     attributes:
-      label: Resultado de estado_conexion / estado_conexion output
-      description: Copia desde "## Qué funciona en este Moodle" hacia abajo / Copy from "## Qué funciona en este Moodle" down
+      label: Ausgabe von estado_conexion
+      description: Ab der Zeile „## Was in diesem Moodle funktioniert“ kopieren
       render: text
     validations:
       required: true
   - type: textarea
-    id: notas
+    id: notizen
     attributes:
-      label: Algo que no funcionó / Anything that didn't work
+      label: Was hat nicht funktioniert?
   - type: checkboxes
-    id: privacidad
+    id: datenschutz
     attributes:
-      label: Privacidad / Privacy
+      label: Datenschutz
       options:
-        - label: No incluí mi token, mi nombre ni datos de otras personas / I didn't include my token, my name or other people's data
+        - label: Mein Token, mein Name und Daten anderer sind nicht enthalten
           required: true

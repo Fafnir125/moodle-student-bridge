@@ -12,14 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Bloquear .env y tokens en el repo
+      - name: .env und Tokens im Repo verhindern
         run: |
           if git ls-files | grep -E '(^|/)\.env($|\.)'; then
-            echo "::error::Hay un archivo .env versionado. Quítalo y regenera el token."; exit 1
+            echo "::error::Eine .env ist eingecheckt. Entferne sie und erneuere das Token."; exit 1
           fi
-          # Tokens de Moodle (32 hex) o enlaces moodlemobile://token= fuera de los tests
+          # Moodle-Tokens (32 Hex-Zeichen) oder Links moodlemobile://token= außerhalb der Tests
           if git grep -n -E 'moodlemobile://token=[A-Za-z0-9+/=]{20,}|(TOKEN|wstoken|token)[=:" ]+[0-9a-f]{32}\b|MOODLE_REMOTO_CLAVE=[A-Za-z0-9_-]{32,}' -- ':!test/' ; then
-            echo "::error::Parece haber un token real en el código. Elimínalo y regenera el token."; exit 1
+            echo "::error::Im Code steht offenbar ein echtes Token. Entferne und erneuere es."; exit 1
           fi
 
   test:
@@ -41,9 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Construir imagen
+      - name: Image bauen
         run: docker build -t msb .
-      - name: Arrancar y comprobar /salud y que la clave no se imprime
+      - name: Starten, /salud prüfen und sicherstellen, dass der Schlüssel nicht ausgegeben wird
         run: |
           CLAVE=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 44)
           docker run -d --name msb -p 3000:3000 -e MOODLE_URL=http://127.0.0.1:9 -e MOODLE_TOKEN=$(printf 'f%.0s' {1..32}) -e MOODLE_REMOTO_CLAVE=$CLAVE msb
@@ -51,5 +51,5 @@ jobs:
           curl -fs http://127.0.0.1:3000/salud
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/mcp/incorrecta)" = "404"
           docker exec msb id -u | grep -vx 0
-          if docker logs msb 2>&1 | grep -q "$CLAVE"; then echo "::error::La clave aparece en los registros"; exit 1; fi
+          if docker logs msb 2>&1 | grep -q "$CLAVE"; then echo "::error::Der Schlüssel steht im Protokoll"; exit 1; fi
           docker rm -f msb

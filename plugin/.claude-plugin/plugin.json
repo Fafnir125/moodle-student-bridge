@@ -1,64 +1,71 @@
 {
   "name": "moodle-student-bridge",
-  "displayName": "Moodle Student Bridge",
-  "version": "1.12.0",
-  "description": "Use Claude with your Moodle as a student: deadlines, assignments, grades, attendance, course files, forums and messages. Read-only by default; optional write mode always asks for confirmation.",
+  "displayName": "Moodle Student Bridge (Deutsch)",
+  "version": "1.12.0-de.1",
+  "description": "Claude mit deinem Moodle nutzen: Fristen, Aufgaben, Noten, Anwesenheit, Kursdateien, Foren und Mitteilungen. Standardmäßig nur Lesen; der optionale Schreibmodus fragt immer nach einer Bestätigung.",
   "author": {
     "name": "MattSeb15",
     "url": "https://github.com/MattSeb15"
   },
-  "homepage": "https://github.com/MattSeb15/moodle-student-bridge#readme",
-  "repository": "https://github.com/MattSeb15/moodle-student-bridge",
+  "homepage": "https://github.com/Fafnir125/moodle-student-bridge#readme",
+  "repository": "https://github.com/Fafnir125/moodle-student-bridge",
   "license": "MIT",
-  "keywords": ["moodle", "students", "lms", "assignments", "grades", "education"],
+  "keywords": [
+    "moodle",
+    "students",
+    "lms",
+    "assignments",
+    "grades",
+    "education"
+  ],
   "icon": "./logo.png",
-  "documentationUrl": "https://github.com/MattSeb15/moodle-student-bridge#readme",
-  "supportUrl": "https://github.com/MattSeb15/moodle-student-bridge/issues",
-  "privacyPolicyUrl": "https://github.com/MattSeb15/moodle-student-bridge/blob/main/PRIVACY.md",
+  "documentationUrl": "https://github.com/Fafnir125/moodle-student-bridge#readme",
+  "supportUrl": "https://github.com/Fafnir125/moodle-student-bridge/issues",
+  "privacyPolicyUrl": "https://github.com/Fafnir125/moodle-student-bridge/blob/main/PRIVACY.md",
   "userConfig": {
     "moodle_url": {
       "type": "string",
-      "title": "Moodle URL",
-      "description": "Your Moodle site, e.g. https://moodle.my-university.edu",
+      "title": "Adresse deines Moodle",
+      "description": "Deine Moodle-Seite, z. B. https://moodle.deine-hochschule.de",
       "required": true
     },
     "moodle_token": {
       "type": "string",
-      "title": "Mobile app token",
-      "description": "Your personal token for the moodle_mobile_app service (see the README).",
+      "title": "Token der mobilen App",
+      "description": "Dein persönliches Token für den Dienst moodle_mobile_app (siehe README).",
       "sensitive": true,
       "required": true
     },
     "timezone": {
       "type": "string",
-      "title": "Time zone",
-      "description": "IANA time zone used to show dates, e.g. America/Guayaquil. Leave empty to use your system's.",
+      "title": "Zeitzone",
+      "description": "Zeitzone für Datum und Uhrzeit, z. B. Europe/Berlin. Leer lassen, um die des Systems zu nutzen.",
       "default": ""
     },
     "enable_write": {
       "type": "boolean",
-      "title": "Enable write mode",
-      "description": "Allow submitting/editing/deleting assignment submissions, sending messages and forum posts. Every action shows a preview and needs explicit confirmation.",
+      "title": "Schreibmodus aktivieren",
+      "description": "Erlaubt, Abgaben einzureichen, zu ändern oder zu löschen sowie Mitteilungen und Forenbeiträge zu senden. Jede Aktion zeigt eine Vorschau und braucht deine ausdrückliche Bestätigung.",
       "default": false
     },
     "anonymous": {
       "type": "boolean",
-      "title": "Anonymous mode",
-      "description": "Show classmates to the AI as aliases (Estudiante-XXXX) instead of their names.",
+      "title": "Anonymer Modus",
+      "description": "Zeigt Mitstudierende der KI als Alias (Studi-XXXX) statt mit Namen.",
       "default": false
     },
     "pdf_pages_per_read": {
       "type": "number",
-      "title": "Scanned PDF pages per read",
-      "description": "How many pages of a scanned PDF are sent to the AI as images in each call (1-20). Fewer pages use fewer tokens.",
+      "title": "Gescannte PDF-Seiten pro Aufruf",
+      "description": "Wie viele Seiten eines gescannten PDFs pro Aufruf als Bild an die KI gehen (1–20). Weniger Seiten verbrauchen weniger Token.",
       "default": 5,
       "min": 1,
       "max": 20
     },
     "attendance_minimum": {
       "type": "number",
-      "title": "Minimum attendance (%)",
-      "description": "Attendance percentage your institution requires; used to tell you how many absences you have left. Use 0 if there is no minimum.",
+      "title": "Mindestanwesenheit (%)",
+      "description": "Anwesenheit, die deine Hochschule verlangt. Daraus wird berechnet, wie oft du noch fehlen darfst. 0, wenn es keine Vorgabe gibt.",
       "default": 70,
       "min": 0,
       "max": 100

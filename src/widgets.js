@@ -643,7 +643,7 @@ function faltas(a) {
   if (a.faltasPermitidas == null) return "";
   if (a.restantes === 0) return "beendet";
   if (a.faltasPermitidas <= 0) return "kein Fehlen mehr möglich";
-  return "noch Fehlzeiten möglich: " + a.faltasPermitidas + " von " + a.restantes;
+  return "darfst fehlen: " + a.faltasPermitidas + " von " + a.restantes;
 }
 const chip = (txt, clase) => '<div style="margin-top:4px;min-height:17px">' + (txt ? '<span class="pastilla ' + (clase ?? "") + '">' + esc(txt) + "</span>" : "") + "</div>";
 function celda(a) {

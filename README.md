@@ -2,376 +2,366 @@
 
 <img src="docs/img/logo.png" alt="Moodle Student Bridge" width="320">
 
-# 🎓 Moodle Student Bridge
+# 🎓 Moodle Student Bridge – deutsche Fassung
 
-**Connect Claude (or any MCP client) to your Moodle as a student.**<br>
-Deadlines, assignments, rubrics, course files, grades, attendance and messages, right in the chat,<br>
-with interactive Moodle-style widgets. No admin-issued API token needed.
+**Verbinde Claude (oder einen anderen MCP-Client) mit deinem eigenen Moodle.**<br>
+Abgaben, Aufgabentexte, Bewertungsraster, Kursdateien, Noten, Anwesenheit und Mitteilungen direkt im Chat,<br>
+mit interaktiven Ansichten im Moodle-Stil. Ohne API-Token von der Hochschule.
 
-[![npm version](https://img.shields.io/npm/v/moodle-student-bridge?color=cb3837&logo=npm)](https://www.npmjs.com/package/moodle-student-bridge)
-[![npm downloads](https://img.shields.io/npm/dt/moodle-student-bridge?color=cb3837&label=downloads)](https://www.npmjs.com/package/moodle-student-bridge)
-[![npm provenance](https://img.shields.io/badge/npm-provenance-2ea44f?logo=npm)](https://www.npmjs.com/package/moodle-student-bridge#provenance)
-[![CI](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/MattSeb15/moodle-student-bridge/actions/workflows/ci.yml)<br>
-[![MCP Apps](https://img.shields.io/badge/MCP_Apps-20_widgets-6f42c1)](docs/WIDGETS.md)
-[![Claude Desktop](https://img.shields.io/badge/Claude_Desktop-.mcpb-d97757)](https://github.com/MattSeb15/moodle-student-bridge/releases/latest)
-[![Node](https://img.shields.io/node/v/moodle-student-bridge?color=339933&logo=node.js&logoColor=white)](package.json)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
+[![MCP Apps](https://img.shields.io/badge/MCP_Apps-20_Widgets-6f42c1)](docs/WIDGETS.md)
 
-🇪🇸 [Leer en español](README.es.md) · [Install](#install) · [Widgets](#widgets) · [Tools](#tools) · [Remote mode](#use-it-from-claudeai-and-your-phone-remote-mode) · [Changelog](CHANGELOG.md)
+[Installieren](#installieren) · [Widgets](#widgets) · [Werkzeuge](#werkzeuge) · [Remote-Modus](#nutzung-auf-claudeai-und-am-handy-remote-modus) · [Änderungen](CHANGELOG.md)
 
-<img src="docs/img/inicio.png" alt="Weekly summary widget: counters, overdue work, what's due with a Submit button, announcements and unread notifications" width="760">
+<img src="docs/img/inicio.png" alt="Widget der Wochenübersicht: Zähler, Überfälliges, anstehende Abgaben mit Knopf zum Abgeben, Ankündigungen und ungelesene Benachrichtigungen" width="760">
 
 </div>
 
-Built for students whose university **doesn't give them an API token**. It uses the same token as the
-**official Moodle mobile app** (service `moodle_mobile_app`), which any student can get with their own
-account. It works with any Moodle site that has the mobile app enabled.
+> **Das ist ein Fork.** Das Original stammt von [MattSeb15](https://github.com/MattSeb15/moodle-student-bridge) (spanisch, MIT-Lizenz).
+> Diese Fassung ist ins Deutsche übersetzt und läuft schneller. Das npm-Paket `moodle-student-bridge` enthält
+> weiterhin das **spanische Original**; diese Fassung installierst du wie [unten](#installieren) beschrieben.
 
-> Independent project, not affiliated with Moodle Pty Ltd. **Read-only by default.**
-> [Write mode](#write-mode-optional) (submit, edit and delete submissions; messages; forums) must
-> be enabled on purpose and always asks for confirmation.
+Gedacht für Studierende, deren Hochschule **kein API-Token vergibt**: Genutzt wird dasselbe Token wie in der
+**offiziellen Moodle-App** (Dienst `moodle_mobile_app`), das alle mit ihrem eigenen Konto bekommen. Es läuft
+mit jedem Moodle, in dem die mobile App freigeschaltet ist.
 
-## ✨ Highlights
+> Unabhängiges Projekt, nicht mit Moodle Pty Ltd verbunden. **Standardmäßig wird nur gelesen.** Den
+> [Schreibmodus](#schreibmodus-optional) (abgeben, Abgaben ändern oder löschen, Mitteilungen, Foren) musst du
+> bewusst einschalten, und er fragt immer nach einer Bestätigung.
 
-- 🧩 **20 interactive widgets** ([MCP Apps](https://github.com/modelcontextprotocol/ext-apps)): timeline, month calendar, course page, gradebook, attendance, messages, forums and more, looking like Moodle but easier to read. *(1.11)*
-- 📤 **Submit in Moodle** button on every pending assignment: it opens the assignment ready to upload (`action=editsubmission`), so Moodle applies its own rules. *(1.10.1)*
-- 📄 **Reads course files**: PDFs page by page, **scanned PDFs as images** the AI can read, Word and Excel as Markdown with real tables, PowerPoint and HTML. *(1.10.1)*
-- 🏫 **Works across universities**: it checks which functions your Moodle allows and hides the tools that wouldn't work. *(1.10.1)*
-- 📱 **Use it anywhere**: Claude Desktop (one-click `.mcpb`), Claude Code, claude.ai and the Claude phone app (remote mode, one-click Render deploy), plus Gemini CLI, ChatGPT, VS Code, Cursor and other MCP clients.
-- 🔒 **Safe by design**: read-only by default, two-step confirmation for every change, token scrubbed from every output, anonymous mode for classmates, and npm releases published with **provenance** from GitHub Actions.
+## Was diese Fassung anders macht
 
-## What you can ask
+- **Deutsch:** alle Ausgaben, Widgets, Schnellbefehle, Fehlermeldungen und Anleitungen. Datum und Uhrzeit im deutschen Format.
+- **Versteht deutsche Moodles:** Termintitel wie „… ist fällig“, der Status „Anwesend“ oder Anmelde-Hinweise werden erkannt. Spanische und englische Moodles gehen weiterhin.
+- **Schneller:** Gemessen mit einem nachgebauten Moodle (80 ms Antwortzeit, 8 Kurse), mittlerer Wert aus 5 Läufen:
 
-- *"What do I have due this week?"*
-- *"Explain the physics project and turn the rubric into a checklist."*
-- *"Read the Kepler's laws PDF from the course and summarize it."*
-- *"Check my report against the rubric before I submit it."*
-- *"How am I doing in Calculus? What do I need on the final?"*
-- *"How many more classes can I miss in Physics?"*
-- *"Who's in my group for the Calculus project?"*
-- *"Submit `guide6.zip` to Guide 6."* (write mode: preview first, then confirm)
+| Vorgang | Original | Diese Fassung |
+|---|---:|---:|
+| Eine Seite aus einem PDF mit 400 Seiten lesen | 1172 ms | **176 ms** |
+| Danach die nächste Seite derselben Datei | 1060 ms | **12 ms** |
+| Anwesenheit in allen Kursen | 872 ms | **267 ms** |
+| In 12 PDFs suchen | 1398 ms | **542 ms** |
+| 12 Dateien herunterladen | 1046 ms | **258 ms** |
+| Erster Aufruf im anonymen Modus | 1888 ms | **504 ms** |
+| Programmstart | 188 ms | **142 ms** |
+| Arbeitsspeicher nach diesen Schritten | 393 MB | **206 MB** |
 
-📖 **[Use cases with examples](docs/CASOS_DE_USO.md)** (Spanish).
+Wie viel du im Alltag merkst, hängt von deinem Moodle und deiner Verbindung ab.
 
-## Install
+**Bewusst gleich geblieben:** die Namen der Werkzeuge (`ver_tarea` …), ihre Parameter und die
+`MOODLE_…`-Einstellungen. So laufen bestehende Einrichtungen ohne Änderung weiter.
 
-You need a Moodle token first ([step 1](#1-get-your-token), one command). Then pick where you use it:
+## Was du fragen kannst
 
-| Where | How | Guide |
-|---|---|---|
-| **Claude Desktop** | Download `moodle-student-bridge.mcpb` from the [latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it and paste your URL and token | [below](#2-connect-it-to-claude-or-another-mcp-client) |
-| **Claude Code (plugin)** | `/plugin install moodle-student-bridge --marketplace MattSeb15/moodle-student-bridge`; it asks for your URL and token | [plugin/README.md](plugin/README.md) |
-| **Claude Code (plugin, your remote server)** | `/plugin install moodle-student-bridge-remote --marketplace MattSeb15/moodle-student-bridge`; it asks for your server URL | [plugin-remoto/README.md](plugin-remoto/README.md) |
-| **Claude Code** | `claude mcp add moodle-student -e MOODLE_URL=… -e MOODLE_TOKEN=… -- npx -y moodle-student-bridge` | [below](#2-connect-it-to-claude-or-another-mcp-client) |
-| **claude.ai and the Claude phone app** | Deploy your own server (one click on Render) and add it as a custom connector | [docs/REMOTO.md](docs/REMOTO.md) |
-| **Gemini CLI, ChatGPT, VS Code, Cursor, LM Studio, Ollama…** | Standard MCP server over stdio or HTTP | [docs/CLIENTES.md](docs/CLIENTES.md) |
+- *„Was steht diese Woche an?“*
+- *„Sieh dir die Aufgabe zum Physikprojekt an und mach mir einen Plan nach dem Bewertungsraster.“*
+- *„Lies das PDF zu den Keplerschen Gesetzen und fasse es zusammen.“*
+- *„Prüfe meinen Bericht anhand des Bewertungsrasters, bevor ich ihn abgebe.“*
+- *„Wie stehe ich in Analysis? Was brauche ich in der Klausur?“*
+- *„Wie oft darf ich in Physik noch fehlen?“*
+- *„Mit wem bin ich in der Analysis-Gruppe?“*
+- *„Gib `blatt6.zip` bei Übungsblatt 6 ab.“* (Schreibmodus: erst Vorschau, dann Bestätigung)
+
+📖 **[Anwendungsbeispiele](docs/CASOS_DE_USO.md)**: Woche planen, Bewertungsraster verstehen, mit Kurs-PDFs lernen, Arbeiten vor der Abgabe prüfen, Gruppen und mehr.
+
+## Installieren
+
+Du brauchst [Node.js](https://nodejs.org) ab Version 20.12 und dein Moodle-Token ([Schritt 1](#1-token-holen)).
+
+| Wo | Anleitung |
+|---|---|
+| **Claude Desktop** | [Erweiterung selbst bauen](#claude-desktop) und per Doppelklick öffnen |
+| **Claude Code** | [ein Befehl](#claude-code) |
+| **claude.ai und Claude-App am Handy** | [eigener Server im Remote-Modus](docs/REMOTO.md) |
+| **Gemini CLI, ChatGPT, VS Code, Cursor, LM Studio, Ollama …** | [docs/CLIENTES.md](docs/CLIENTES.md) |
+
+### 1. Token holen
+
+```bash
+git clone https://github.com/Fafnir125/moodle-student-bridge.git
+```
+
+```bash
+cd moodle-student-bridge && npm install
+```
+
+```bash
+npm run token
+```
+
+Der Assistent fragt, wie du dich anmeldest:
+
+- **Anmeldename und Passwort von Moodle** → holt das Token direkt.
+- **Microsoft / Google / SSO** → gibt dir einen Link mit `launch.php`. Öffne ihn im angemeldeten Browser bei
+  geöffneten Entwicklerwerkzeugen (F12 → Netzwerk), kopiere die Weiterleitung `moodlemobile://token=...` und füge sie ein.
+
+Er prüft das Token und speichert es in der Datei `.env`:
+
+```
+MOODLE_URL=https://moodle.deine-hochschule.de
+MOODLE_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+MOODLE_TZ=Europe/Berlin   # optional
+```
+
+Ob alles klappt, zeigt `npm run probar`: dein Konto und was diese Woche fällig ist.
+
+### 2. Mit Claude verbinden
+
+#### Claude Desktop
+
+Baue im Projektordner die Erweiterung und öffne danach `moodle-student-bridge.mcpb` per Doppelklick. Im
+Formular trägst du Adresse und Token ein.
+
+```bash
+npm run mcpb
+```
+
+Hast du die spanische Originalfassung schon installiert, ersetzt diese sie (gleicher Name).
+
+#### Claude Code
+
+```bash
+claude mcp add moodle-student --scope user -- node /pfad/zu/moodle-student-bridge/src/index.js
+```
+
+Adresse und Token kommen aus der `.env` im Projektordner. Alternativ gibt es ein [Plugin](plugin/README.md).
+
+#### Andere Clients
+
+Es ist ein gewöhnlicher MCP-Server und läuft auch mit **Gemini CLI, ChatGPT, VS Code Copilot, Cursor, LM Studio,
+Open WebUI / Ollama, Codex CLI** und anderen: [docs/CLIENTES.md](docs/CLIENTES.md).
+
+Jede Hochschule schaltet andere Funktionen frei. Was dein Moodle nicht unterstützt, wird ausgeblendet:
+[docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md).
 
 ## Widgets
 
-In clients that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code…),
-20 tools open an **interactive view inside the chat** that looks like Moodle but is easier to read: compact,
-with collapsible sections, "See more" for long texts, teachers' tables drawn as real tables, light and dark
-themes, and a **📤 Submit in Moodle** button where it makes sense. Other clients get the same text as before.
+In Clients mit [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude, ChatGPT, VS Code …) öffnen
+20 Werkzeuge eine **interaktive Ansicht im Chat**: kompakt, mit aufklappbaren Abschnitten, „Mehr anzeigen“ bei
+langen Texten, echten Tabellen, hellem und dunklem Design und dem Knopf **📤 In Moodle abgeben**, wo er passt.
+Alle anderen Clients bekommen denselben Inhalt als Text.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/img/vencimientos.png" alt="Timeline widget"><br><sub><b>Timeline</b> · <code>proximos_vencimientos</code>: urgency in color and 📤 Submit in Moodle</sub></td>
-    <td width="50%" valign="top"><img src="docs/img/calendario.png" alt="Calendar widget"><br><sub><b>Calendar</b> · <code>calendario</code>: month view with filters by type</sub></td>
+    <td width="50%" valign="top"><img src="docs/img/vencimientos.png" alt="Widget Zeitleiste"><br><sub><b>Zeitleiste</b> · <code>proximos_vencimientos</code>: Dringlichkeit in Farbe und Knopf zum Abgeben</sub></td>
+    <td width="50%" valign="top"><img src="docs/img/calendario.png" alt="Widget Kalender"><br><sub><b>Kalender</b> · <code>calendario</code>: Monatsansicht mit Filtern</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/img/tarea.png" alt="Assignment widget"><br><sub><b>Assignment</b> · <code>ver_tarea</code>: dates, brief, submission status and feedback</sub></td>
-    <td valign="top"><img src="docs/img/curso.png" alt="Course page widget"><br><sub><b>Course page</b> · <code>ver_curso</code>: collapsible sections, ✓ completion, rubric tables</sub></td>
+    <td valign="top"><img src="docs/img/tarea.png" alt="Widget Aufgabe"><br><sub><b>Aufgabe</b> · <code>ver_tarea</code>: Termine, Aufgabentext, Stand der Abgabe und Kommentar</sub></td>
+    <td valign="top"><img src="docs/img/curso.png" alt="Widget Kursseite"><br><sub><b>Kursseite</b> · <code>ver_curso</code>: aufklappbare Abschnitte, ✓ für Erledigtes</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/img/calificaciones.png" alt="Gradebook widget"><br><sub><b>Grades</b> · <code>calificaciones</code>: categories, weights and percentages in color</sub></td>
-    <td valign="top"><img src="docs/img/asistencia.png" alt="Attendance widget"><br><sub><b>Attendance</b> · <code>asistencia</code>: per term, average total and absences left</sub></td>
+    <td valign="top"><img src="docs/img/calificaciones.png" alt="Widget Bewertungen"><br><sub><b>Bewertungen</b> · <code>calificaciones</code>: Kategorien, Gewichtung und Prozentwerte</sub></td>
+    <td valign="top"><img src="docs/img/asistencia.png" alt="Widget Anwesenheit"><br><sub><b>Anwesenheit</b> · <code>asistencia</code>: je Abschnitt, Gesamtwert und verbleibende Fehltermine</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/img/participantes.png" alt="Participants widget"><br><sub><b>Participants</b> · <code>participantes</code>: roles, groups, last access, search</sub></td>
-    <td valign="top"><img src="docs/img/conversacion.png" alt="Conversation widget"><br><sub><b>Messages</b> · <code>ver_conversacion</code>: the conversation in bubbles</sub></td>
+    <td valign="top"><img src="docs/img/participantes.png" alt="Widget Teilnehmer/innen"><br><sub><b>Teilnehmer/innen</b> · <code>participantes</code>: Rollen, Gruppen, letzter Zugriff und Suche</sub></td>
+    <td valign="top"><img src="docs/img/conversacion.png" alt="Widget Unterhaltung"><br><sub><b>Mitteilungen</b> · <code>ver_conversacion</code>: Unterhaltung in Sprechblasen</sub></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/img/vista-previa.png" alt="Write action preview widget"><br><sub><b>Preview</b> · <code>preparar_*</code>: what will happen, warnings and blocks (confirmed in the chat)</sub></td>
-    <td valign="top"><img src="docs/img/resultado.png" alt="Confirmation result widget"><br><sub><b>Result</b> · <code>confirmar</code>: what was done and a link to check it in Moodle</sub><br><br><img src="docs/img/inicio-movil.png" alt="Weekly summary in dark mode on a narrow screen" width="200"><br><sub>Dark theme on a phone-sized screen</sub></td>
+    <td valign="top"><img src="docs/img/vista-previa.png" alt="Widget Vorschau einer Aktion"><br><sub><b>Vorschau</b> · <code>preparar_*</code>: was passieren wird, Hinweise und Sperren (bestätigt wird im Chat)</sub></td>
+    <td valign="top"><img src="docs/img/resultado.png" alt="Widget Ergebnis nach dem Bestätigen"><br><sub><b>Ergebnis</b> · <code>confirmar</code>: was getan wurde, mit Link zum Nachsehen</sub><br><br><img src="docs/img/inicio-movil.png" alt="Wochenübersicht im dunklen Design auf schmalem Bildschirm" width="200"><br><sub>Dunkles Design am Handy</sub></td>
   </tr>
 </table>
 
-Also: weekly summary, courses, grade overview, overdue work, message list, announcements, forum discussions,
-notifications, groups and private files. Widgets make no network requests (empty CSP), never write to Moodle
-and never show quiz questions. Full list: [docs/WIDGETS.md](docs/WIDGETS.md).
+Die Widgets bauen keine Netzwerkverbindungen auf, ändern nie etwas in Moodle und zeigen nie Testfragen.
+Vollständige Liste: [docs/WIDGETS.md](docs/WIDGETS.md). <sub>Die Bilder zeigen Beispieldaten.</sub>
 
-<sub>Screenshots use sample data.</sub>
+## Werkzeuge
 
-## Tools
+Die Namen sind spanisch, aber du musst sie nicht kennen: Claude wählt sie selbst aus.
 
-| Tool | What it does |
+| Werkzeug | Was es tut |
 |---|---|
-| `resumen_semanal` | Everything pending and new in one call |
-| `proximos_vencimientos` | Timeline of upcoming (and overdue) deadlines |
-| `calendario` | Full calendar day by day: deadlines, quiz open/close, classes (attendance) and course/site events; .ics export or official subscription link |
-| `trabajos_atrasados` | Overdue work: what you can still submit late, drafts not sent, and what's lost |
-| `listar_cursos` | Courses you're enrolled in |
-| `listar_tareas` | Assignments per course with due dates |
-| `ver_tarea` | Brief, rubrics, attachments, submission status, rules and feedback |
-| `cuestionarios` | Quiz open/close dates, time limit, attempts used and best grade |
-| `ver_curso` | Course sections, resources, files and links |
-| `leer_archivo` | Reads PDFs page by page (**scanned** pages go as images for the AI to read), Word as Markdown with tables, PowerPoint, Excel as tables, HTML and images |
-| `anuncios` / `ver_discusion` | Teacher announcements and forum discussions |
-| `notificaciones` | The notification bell: new grades, feedback, changes (never marks them as read) |
-| `mensajes` | Messaging conversations |
-| `ver_conversacion` | Read a full messaging conversation (never marks as read) |
-| `calificaciones` | Your gradebook for a course |
-| `asistencia` | Attendance per course and term: percentage, sessions taken/total, best possible, and how many more absences you can afford before dropping under the minimum (70 % by default, configurable); flags sessions open for self-marking now |
-| `resumen_notas` | Total grade of every course in one call, lowest first |
-| `revisar_intento` | Review a finished quiz attempt: your answers, marks and the feedback the teacher allows |
-| `ver_actividad` | Read an activity: pages, books (by chapter), folders, links, labels, files |
-| `novedades` | What changed since N hours ago: new/updated materials, assignments, grades, forums |
-| `descargar_materiales` | Download a course's (or section's) files to Downloads, skipping what you already have |
-| `buscar` | Search a course's sections, activities, files and forums; optionally inside PDFs/Office files |
-| `participantes` | Teachers and classmates with role and last access; filter by your group, name or role |
-| `mis_grupos` | Your groups in each course and their members |
-| `archivos_privados` | Your Moodle private files (you can submit from there) |
-| `quien_soy` | Shows which account is connected |
-| `estado_conexion` | Diagnostics: token, Moodle version, mode and which features your Moodle supports |
+| `resumen_semanal` | Alles Anstehende und Neue in einem Aufruf |
+| `proximos_vencimientos` | Zeitleiste: was in den nächsten N Tagen fällig ist (und was überfällig ist) |
+| `calendario` | Kalender Tag für Tag: Abgaben, Tests, Termine mit Anwesenheit und Veranstaltungen; als .ics oder Abo-Link |
+| `trabajos_atrasados` | Überfälliges: was noch geht, nicht abgeschickte Entwürfe und was verpasst ist |
+| `listar_cursos` | Kurse, in denen du eingeschrieben bist |
+| `listar_tareas` | Aufgaben je Kurs mit Terminen |
+| `ver_tarea` | Aufgabentext, Bewertungsraster, Anhänge, Stand deiner Abgabe und Feedback |
+| `cuestionarios` | Tests: Öffnung, Schließung, Zeitbegrenzung, Versuche und beste Note |
+| `ver_curso` | Abschnitte, Materialien, Dateien und Links eines Kurses |
+| `leer_archivo` | Liest PDF seitenweise (**gescannte** Seiten als Bilder), Word und Excel mit Tabellen, PowerPoint, HTML und Bilder |
+| `anuncios` / `ver_discusion` | Ankündigungen und Foren |
+| `notificaciones` | Die Glocke: neue Noten, Feedback, Änderungen (markiert nichts als gelesen) |
+| `mensajes` / `ver_conversacion` | Unterhaltungen auflisten und lesen (markiert nichts als gelesen) |
+| `calificaciones` | Bewertungen eines Kurses |
+| `resumen_notas` | Gesamtnote aller Kurse auf einen Blick |
+| `asistencia` | Anwesenheit je Kurs: Prozentsatz, erreichbares Maximum und wie oft du noch fehlen darfst (Standard 70 %, einstellbar) |
+| `revisar_intento` | Sieht einen **beendeten** Testversuch durch: Antworten, Punkte und freigegebenes Feedback |
+| `ver_actividad` | Liest eine Aktivität: Seiten, Bücher (je Kapitel), Verzeichnisse, Links, Textfelder und Dateien |
+| `novedades` | Was sich in den letzten N Stunden geändert hat |
+| `descargar_materiales` | Lädt Dateien eines Kurses oder Abschnitts herunter, ohne Vorhandenes zu wiederholen |
+| `buscar` | Sucht ein Thema in Abschnitten, Aktivitäten, Dateien und Foren, auf Wunsch auch in PDFs und Dokumenten |
+| `participantes` | Lehrende und Mitstudierende mit Rolle und letztem Zugriff |
+| `mis_grupos` | Deine Gruppen mit ihren Mitgliedern |
+| `archivos_privados` | Deine eigenen Dateien in Moodle |
+| `quien_soy` | Mit welchem Konto du verbunden bist |
+| `estado_conexion` | Diagnose: Token, Version, Modus und was dein Moodle unterstützt |
 
-Courses and assignments can be referenced by id or by part of their name (`"physics"`, `"guide 6"`).
-The tool names are in Spanish, but the assistant understands requests in any language.
+Kurse und Aufgaben lassen sich über die ID oder einen Teil des Namens angeben („physik“, „blatt 6“).
 
-## Quick commands
+### Schnellbefehle
 
-Prompts that combine several tools. In Claude they show up as shortcuts:
-
-| Command | What it does |
+| Befehl | Was er tut |
 |---|---|
-| `/semana` | Week plan: deadlines, quizzes, classes, attendance alerts and priorities |
-| `/como-voy` | Grades, attendance and overdue work per course, with what to fix first |
-| `/ponme-al-dia` | What changed in the last N hours (default 72) |
-| `/preparar-examen` | Study guide, your weak spots from past attempts and a practice quiz |
-| `/revisar-tarea` | Checks your work against the brief and rubric before submitting (never submits) |
+| `/semana` | Wochenplan: Abgaben, Tests, Termine, Anwesenheit und Prioritäten |
+| `/como-voy` | Noten, Anwesenheit und Rückstände je Fach und was zuerst dran ist |
+| `/ponme-al-dia` | Was sich in den letzten N Stunden geändert hat (Standard 72) |
+| `/preparar-examen` | Lernplan, deine Schwachstellen nach früheren Versuchen und eine Probeklausur |
+| `/revisar-tarea` | Prüft deine Arbeit gegen Aufgabentext und Bewertungsraster (gibt nie ab) |
 
-## 1. Get your token
+## Nutzung auf claude.ai und am Handy (Remote-Modus)
 
-```bash
-npx moodle-student-bridge-token
-```
-
-The assistant asks how you sign in to Moodle:
-
-- **Moodle username and password**: it gets the token directly.
-- **Microsoft / Google / SSO**: it gives you a `launch.php` link. Open it while signed in, with
-  DevTools open (F12 → Network), copy the `moodlemobile://token=...` redirect and paste it.
-
-It checks the token and saves it to `.env`:
-
-```
-MOODLE_URL=https://moodle.your-university.edu
-MOODLE_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-MOODLE_TZ=America/Guayaquil   # optional
-```
-
-## 2. Connect it to Claude (or another MCP client)
-
-It's a standard MCP server: it also works with **Gemini CLI, ChatGPT, VS Code Copilot, Cursor,
-LM Studio, Open WebUI / Ollama, Codex CLI** and others. Setup for each one (Spanish):
-[docs/CLIENTES.md](docs/CLIENTES.md). Claude remains the primary, most tested client.
-
-Each university enables different functions: the Bridge hides only what your Moodle doesn't support.
-Tested schools and how to report yours (Spanish): [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md).
-
-
-**Claude Desktop (easiest):** download `moodle-student-bridge.mcpb` from the
-[latest release](https://github.com/MattSeb15/moodle-student-bridge/releases/latest), double-click it
-and paste your URL and token into the form.
-
-**Claude Code:**
+Lass das Programm als Webserver laufen und füge es auf claude.ai als **benutzerdefinierten Connector** hinzu. Es
+funktioniert dann im Browser und in der Claude-App am Handy.
 
 ```bash
-claude mcp add moodle-student --scope user \
-  -e MOODLE_URL=https://moodle.your-university.edu -e MOODLE_TOKEN=your_token \
-  -- npx -y moodle-student-bridge
+node src/index.js --http --nueva-clave
 ```
-
-**From source:**
 
 ```bash
-git clone https://github.com/MattSeb15/moodle-student-bridge.git
-cd moodle-student-bridge && npm install
-npm run token     # creates .env
-npm run probar    # smoke test: your user and what's due this week
-claude mcp add moodle-student --scope user -- node /path/to/moodle-student-bridge/src/index.js
+npm run remoto
 ```
 
-## Use it from claude.ai and your phone (remote mode)
+Der erste Befehl erzeugt `MOODLE_REMOTO_CLAVE` für die `.env`, der zweite startet den Server. Dazu brauchst du
+einen Tunnel oder einen Cloud-Dienst. Die Adresse des Connectors ist
+`https://deine-domain/mcp/<MOODLE_REMOTO_CLAVE>`; behandle sie wie ein Passwort. Dein Moodle-Token bleibt auf
+deinem Server. Anleitung: [docs/REMOTO.md](docs/REMOTO.md).
 
-Run it as a web server and add it to claude.ai as a **custom connector**: it then works in the browser
-and in the Claude mobile app.
+## Schreibmodus (optional)
 
-```bash
-npx moodle-student-bridge --http --nueva-clave   # generate MOODLE_REMOTO_CLAVE
-npm run remoto                                   # + a tunnel, or deploy the Dockerfile
-```
+Mit `MOODLE_ESCRITURA=1` (oder dem Schalter *Schreibmodus aktivieren* in Claude Desktop) kommen Werkzeuge dazu,
+die etwas in Moodle **ändern**:
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MattSeb15/moodle-student-bridge)
-
-When the token expires, ask Claude to *"connect Moodle"* and renew it from a page on your server (Microsoft
-or Google sign-in supported). Connector URL: `https://your-domain/mcp/<MOODLE_REMOTO_CLAVE>`. Your Moodle token stays on your server.
-Downloads work through **temporary links in the chat** (single files or a ZIP). To submit, Claude gives
-you the assignment's 📤 link in Moodle, opened ready for you to upload your file. Read-only by default; in remote mode, write mode needs **both**
-`MOODLE_ESCRITURA=1` and `MOODLE_REMOTO_ESCRITURA=1`. Full guide (Spanish): [docs/REMOTO.md](docs/REMOTO.md).
-
-## Write mode (optional)
-
-Set `MOODLE_ESCRITURA=1` (or tick *Enable write mode* in Claude Desktop) to get tools that **change**
-your Moodle:
-
-| Tool | Prepares |
+| Werkzeug | Was es vorbereitet |
 |---|---|
-| `preparar_entrega` | Submit or **edit** an assignment: local files, private files (`privados`) and/or online text; `reemplazar` (replace) or `agregar` (add). In remote mode, files are uploaded in Moodle through the 📤 link from `ver_tarea` |
-| `preparar_borrado_entrega` | **Delete** your submission |
-| `preparar_mensaje` | Private message (`"yo"` = your personal notes, a conversation id or a name) |
-| `preparar_publicacion_foro` | Reply to a discussion or start a new one |
-| `preparar_edicion_foro` / `preparar_borrado_foro` | Edit or delete one of your forum posts |
-| `preparar_asistencia` | Self-mark attendance in a session that is open **now** (Present by default) |
-| `confirmar` | Runs a prepared action using its code |
-| `historial_acciones` | Log of what was executed from your machine |
+| `preparar_entrega` | Aufgabe abgeben oder Abgabe **ändern**: lokale Dateien, eigene Moodle-Dateien und/oder Text; `reemplazar` (ersetzen) oder `agregar` (hinzufügen) |
+| `preparar_borrado_entrega` | Eigene Abgabe **löschen** |
+| `preparar_mensaje` | Mitteilung senden („ich“ = deine persönlichen Notizen, eine Unterhaltungs-ID oder ein Name) |
+| `preparar_publicacion_foro` | Im Forum antworten oder eine Diskussion beginnen |
+| `preparar_edicion_foro` / `preparar_borrado_foro` | Eigenen Beitrag ändern oder löschen |
+| `preparar_asistencia` | Anwesenheit für einen **jetzt** offenen Termin erfassen |
+| `confirmar` | Führt das Vorbereitete mit seinem Code aus |
+| `historial_acciones` | Was von deinem Gerät aus ausgeführt wurde |
 
-**Always two steps:**
+**Immer in zwei Schritten:**
 
-1. `preparar_*` **only reads and checks**. It returns a summary of exactly what will happen and a
-   confirmation code (6 characters, single use, expires in 10 minutes). If something blocks the
-   action, no code is issued.
-2. `confirmar` **re-checks everything with fresh data** and only then executes. If anything changed
-   (for example, the assignment closed), it cancels without sending anything.
+1. `preparar_*` **liest und prüft nur**. Du bekommst eine Zusammenfassung und einen Bestätigungscode (6 Zeichen,
+   einmal nutzbar, 10 Minuten gültig). Spricht etwas dagegen, gibt es keinen Code.
+2. `confirmar` **prüft alles noch einmal mit frischen Daten** und führt es erst dann aus. Hat sich etwas geändert,
+   zum Beispiel weil die Aufgabe geschlossen wurde, bricht es ab.
 
-**Checks before a submission:**
+**Vor einer Abgabe wird geprüft:**
 
-- Whether the assignment **accepts online submissions** at all (some are "open" but handed in class).
-- Whether it has **opened yet**, passed the **cut-off date**, was **locked** by the teacher, or Moodle
-  no longer **allows editing** (e.g. already submitted for grading with drafts enabled).
-- **Current status** (not submitted / draft / submitted / reopened) and whether it's **already graded**.
-- **Late submission** warning if the due date has passed.
-- **Group submission**: warns that it affects the whole group; blocks if a group is required and you have none.
-- **Drafts**: whether saving submits right away, and that you can't edit after submitting for grading.
-- **Attempts**: current attempt, maximum and how attempts are reopened.
-- **Time limit**: warns that confirming starts the timer.
-- **Submission statement**: shows it and requires acceptance.
-- **Files**: maximum count, size, allowed types (including groups like `archive` or `document`),
-  empty or duplicate files, and which current files will be **removed**.
+- ob die Aufgabe **Online-Abgaben annimmt**, schon **geöffnet** ist, der **letzte Abgabetermin** vorbei ist oder sie **gesperrt** wurde,
+- der **aktuelle Stand** und ob sie **schon bewertet** ist,
+- **verspätete Abgabe**, **Gruppenabgabe** (betrifft alle in der Gruppe), **Entwürfe**, **Versuche** und **Zeitbegrenzung**,
+- die **Eigenständigkeitserklärung**: Sie wird gezeigt und muss angenommen werden,
+- **Dateien**: Anzahl, Größe, erlaubte Typen, leere oder doppelte Dateien und welche vorhandenen Dateien **gelöscht** werden.
 
-The log is stored in `~/.moodle-student-bridge/historial.jsonl` (configurable with `MOODLE_HISTORIAL`)
-and never contains the token.
+Das Protokoll liegt in `~/.moodle-student-bridge/historial.jsonl` und enthält nie das Token.
 
-## ⚠ Restricted mode: quizzes (development and demo only)
+## ⚠ Eingeschränkter Modus: Tests (Entwicklung und Vorführung)
 
-> **Warning:** using AI tools during assessments may break your institution's rules and have serious academic
-> consequences. This mode exists **only for development, research and demonstrating** what the MCP can do, and
-> it is designed so the AI does **not** help you answer. **Its use is the student's sole responsibility**; the
-> authors accept no liability. Read the risks in [docs/MODO_RESTRINGIDO.md](docs/MODO_RESTRINGIDO.md) first.
+> KI-Werkzeuge in Prüfungen können gegen die Prüfungsordnung verstoßen und schwere Folgen haben. Dieser Modus
+> existiert **nur für Entwicklung, Forschung und Vorführung** und ist so gebaut, dass die KI dir **nicht** beim
+> Beantworten hilft. **Die Verantwortung liegt allein bei dir.** Lies vorher
+> [docs/MODO_RESTRINGIDO.md](docs/MODO_RESTRINGIDO.md).
 
-Lets you open a quiz, navigate the attempt, **mark the letter you say** and submit it. **Off by default**, with
-several barriers: three keys (`MOODLE_MODO_RESTRINGIDO=1`, `MOODLE_ESCRITURA=1`,
-`MOODLE_ACEPTO_RESPONSABILIDAD=si`; on the remote server also `MOODLE_REMOTO_ESCRITURA=1` and `MOODLE_REMOTO_RESTRINGIDO=1`), **blind mode** (the AI never receives the question or option text, only numbers, types and letters;
-you read the questions in Moodle), explicit acceptance of the risks before every attempt, Safe Exam Browser / secure window quizzes are blocked, only the teacher-given
-password can be used, and starting or submitting an attempt needs a confirmation code. Status: **beta**.
+Er ist aus und braucht mehrere Einstellungen zugleich. Zum **Lernen** brauchst du ihn nicht: `revisar_intento`
+zeigt beendete Versuche.
 
-To **study**, use `revisar_intento` on finished attempts instead.
+## Erinnerungen am Handy (optional)
 
-## 3. Phone reminders (optional)
+Über [ntfy](https://ntfy.sh), kostenlos und ohne Konto.
 
-Uses [ntfy](https://ntfy.sh): free, no account needed.
+1. Installiere die App **ntfy** und abonniere ein Thema mit einem **langen, schwer zu erratenden Namen**
+   (z. B. `moodle-ana-8f3k2q9z`). Wer den Namen kennt, kann mitlesen.
+2. Entscheide, wo es läuft:
+   - **In der Cloud mit GitHub Actions** (auch bei ausgeschaltetem Computer): Lege einen Fork an und trage unter
+     *Settings → Secrets and variables → Actions* die Secrets `MOODLE_URL`, `MOODLE_TOKEN` und `NTFY_TOPIC` ein.
+     Aktiviere dann die Workflows unter *Actions*. `recordatorios.yml` läuft stündlich und schickt morgens eine
+     Übersicht. Die Protokolle zeigen nur die Anzahl der Meldungen, nie ihren Inhalt.
+   - **Auf deinem Computer:** Führe `node src/recordar.js` stündlich und `node src/recordar.js --resumen` einmal
+     täglich aus (`cron` oder Aufgabenplanung).
+3. Probe ohne Versand: `npm run recordar -- --prueba`
 
-1. Install the **ntfy** app (Android/iOS) and subscribe to a topic with a **long, hard-to-guess** name
-   (e.g. `moodle-ana-8f3k2q9z`). Anyone who knows the name can read the notifications.
-2. Choose where it runs:
-   - **In the cloud with GitHub Actions** (works with your PC off): fork this repo, add the secrets
-     `MOODLE_URL`, `MOODLE_TOKEN` and `NTFY_TOPIC` under *Settings → Secrets and variables → Actions*,
-     then enable workflows in the *Actions* tab (they're disabled on forks). `recordatorios.yml` runs
-     hourly and sends a daily summary at 07:00 Ecuador time (change the `cron`). Secrets are
-     encrypted and logs only show how many reminders were sent, never their content, so the fork can
-     be public.
-   - **On your PC**: schedule `node src/recordar.js` hourly and `node src/recordar.js --resumen` once
-     a day (Windows Task Scheduler or `cron`).
-3. Dry run without sending: `npm run recordar -- --prueba`.
+Du bekommst eine Meldung **24 h** und **3 h** vor jeder offenen Abgabe, bei neuen **Bewertungen**, vor
+**Terminen mit Anwesenheit** und eine **tägliche Übersicht**. Was du abgegeben hast, meldet sich nicht mehr.
 
-You get:
+Datenschutz: Aufgaben- und Kursnamen laufen über den ntfy-Server. Mit `NTFY_SERVER` und `NTFY_TOKEN` kannst du
+einen eigenen nutzen.
 
-- ⏰ A reminder **24 h** and another **3 h** before each pending deadline (`RECORDAR_HORAS=24,3`).
-- 📝 A notification when a **grade or feedback** is published.
-- 📍 A heads-up before a **class with attendance** starts, so you don't miss the self-marking window (`RECORDAR_ASISTENCIA=0` to turn off).
-- 📚 A **daily summary** of the week's deadlines.
+## Mehrere Moodles
 
-Once you submit something, it stops reminding you.
-
-Privacy: reminder contents (assignment and course names) go through the ntfy server. You can use your
-own server with `NTFY_SERVER` and `NTFY_TOKEN`.
-
-## Multiple Moodle sites
-
-Add more sites to `.env` with a suffix (or run `npm run token -- --perfil institute`):
+Trage weitere Seiten mit einer Endung in die `.env` ein (oder nutze `npm run token -- --perfil hu`):
 
 ```
-MOODLE_URL=https://moodle.university.edu
+MOODLE_URL=https://moodle.hochschule-a.de
 MOODLE_TOKEN=...
-MOODLE_NOMBRE=university          # optional (default "principal")
-MOODLE_URL_INST=https://moodle.institute.edu
-MOODLE_TOKEN_INST=...
-MOODLE_NOMBRE_INST=institute
+MOODLE_NOMBRE=htw          # optional (Standard „principal“)
+MOODLE_URL_HU=https://moodle.hochschule-b.de
+MOODLE_TOKEN_HU=...
+MOODLE_NOMBRE_HU=hu
 ```
 
-Then use `sitios` and `cambiar_sitio`. One site is active at a time; pending write actions are discarded when you switch.
+Mit `sitios` und `cambiar_sitio` wechselst du. Aktiv ist immer eine Seite; beim Wechsel verfallen vorbereitete Aktionen.
 
-## Anonymous mode
+## Anonymer Modus
 
-With `MOODLE_ANONIMO=1`, classmates appear to the AI as stable aliases (`Estudiante-7KQ2`): their names
-(in several forms) and emails are replaced in **every** tool output, including forum posts and messages.
-Teachers and you are not changed. You can still message someone by alias. If the alias list can't be
-loaded, tools return an error instead of leaking names. It's best effort: a first name alone or a
-nickname inside a post isn't replaced.
+Mit `MOODLE_ANONIMO=1` sieht die KI Mitstudierende nur als feste Aliase (`Studi-7KQ2`). Namen in mehreren
+Schreibweisen und E-Mail-Adressen werden in **jeder** Ausgabe ersetzt, auch in Foren und Mitteilungen. Lehrende und
+du selbst bleiben unverändert. Lassen sich die Aliase nicht laden, kommt ein Fehler statt der Namen. Ein einzelner
+Vorname oder Spitzname in einem Text wird nicht erkannt.
 
-## Environment variables
+## Einstellungen
 
-| Variable | Purpose |
+| Variable | Zweck |
 |---|---|
-| `MOODLE_URL`, `MOODLE_TOKEN` | Required |
-| `MOODLE_TZ` | Time zone for dates (defaults to the system's) |
-| `MOODLE_DESCARGAS` | Download folder (default `~/Downloads/moodle-student-bridge`) |
-| `MOODLE_PAGINAS_POR_LECTURA` | Pages of a scanned PDF sent as images per call (default `5`, max `20`) |
-| `MOODLE_ASISTENCIA_MINIMA` | Minimum attendance percentage your institution requires (default `70`; `0` if there is none) |
-| `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` to also show tools your Moodle doesn't support (hidden by default) |
-| `MOODLE_ESCRITURA` | `1` to enable write mode (off by default) |
-| `MOODLE_ANONIMO` | `1` to show classmates as aliases |
-| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Restricted quiz mode (`1` and `si`, plus `MOODLE_ESCRITURA=1`); remotely also `MOODLE_REMOTO_RESTRINGIDO=1` |
-| `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Extra Moodle sites and the one active at start |
-| `RECORDAR_ASISTENCIA` | `0` to turn off class reminders |
-| `MOODLE_HISTORIAL` | Write-action log file |
-| `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Reminders |
-| `RECORDAR_HORAS`, `INTERVALO_MIN` | When to remind (default `24,3` and `60`) |
+| `MOODLE_URL`, `MOODLE_TOKEN` | Pflicht |
+| `MOODLE_TZ` | Zeitzone (Standard: die des Systems) |
+| `MOODLE_DESCARGAS` | Ordner für Downloads (Standard `~/Downloads/moodle-student-bridge`) |
+| `MOODLE_PAGINAS_POR_LECTURA` | Gescannte PDF-Seiten pro Aufruf (Standard `5`, höchstens `20`) |
+| `MOODLE_ASISTENCIA_MINIMA` | Verlangte Anwesenheit in Prozent (Standard `70`; `0` ohne Vorgabe) |
+| `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` zeigt auch Werkzeuge, die dein Moodle nicht unterstützt |
+| `MOODLE_ESCRITURA` | `1` schaltet den Schreibmodus ein |
+| `MOODLE_ANONIMO` | `1` zeigt Mitstudierende als Alias |
+| `MOODLE_HISTORIAL` | Datei für das Protokoll der Schreibaktionen |
+| `MOODLE_URL_<X>`, `MOODLE_TOKEN_<X>`, `MOODLE_NOMBRE_<X>`, `MOODLE_SITIO` | Weitere Moodles und das beim Start aktive |
+| `NTFY_TOPIC`, `NTFY_SERVER`, `NTFY_TOKEN` | Erinnerungen |
+| `RECORDAR_HORAS`, `INTERVALO_MIN` | Wann erinnert wird (Standard `24,3` und `60`) |
+| `RECORDAR_ASISTENCIA` | `0` schaltet die Meldung vor Terminen ab |
+| `MOODLE_MODO_RESTRINGIDO`, `MOODLE_ACEPTO_RESPONSABILIDAD` | Eingeschränkter Modus, siehe [Anleitung](docs/MODO_RESTRINGIDO.md) |
 
-Environment variables take precedence over `.env`.
+Umgebungsvariablen haben Vorrang vor der `.env`.
 
-## Security
+## Sicherheit
 
-- The token grants access to your account almost like your password. **Never commit `.env`** (it's in
-  `.gitignore` and `.mcpbignore`) and never paste the token in chats or issues.
-- To revoke it: Moodle → Preferences → **Security keys** → reset the mobile service key. If your Moodle
-  doesn't show that page, **change your password** with "Log out of all web apps" checked, or ask
-  support to revoke your tokens.
-- `leer_archivo` only downloads files from the configured Moodle site.
-- Submissions refuse sensitive local files (hidden folders, `.env`, keys, credentials, browser
-  profiles, app data, the MCP's own files), even if Claude is tricked by a malicious document.
-- A closed allowlist of Moodle functions: in read-only mode no write function can be sent at all.
-- The token is scrubbed from every tool output, error and log.
-- See [SECURITY.md](SECURITY.md) and the [privacy policy](PRIVACY.md).
+- Das Token ist fast so mächtig wie dein Passwort. **Lade die `.env` nie hoch** und füge das Token nie in Chats ein.
+- Widerrufen: Moodle → Einstellungen → **Sicherheitsschlüssel** → Schlüssel des mobilen Dienstes zurücksetzen. Fehlt
+  die Seite, ändere dein Passwort und melde dabei alle Apps ab, oder wende dich an den Support.
+- `leer_archivo` lädt nur Dateien aus dem eingerichteten Moodle.
+- Abgaben lehnen sensible Dateien ab (versteckte Ordner, `.env`, Schlüssel, Browserprofile …), auch wenn ein
+  bösartiges Dokument Claude dazu bringen will.
+- Es gibt eine geschlossene Liste erlaubter Moodle-Funktionen; im Lesemodus ist keine schreibende dabei.
+- Das Token wird aus allen Ausgaben, Fehlern und Protokollen entfernt.
+- Mehr dazu: [SECURITY.md](SECURITY.md) und [Datenschutz](PRIVACY.md).
 
-## Development
+## Entwicklung
 
 ```bash
-npm test          # tests (no network, mocked Moodle)
-npm run probar -- ver_tarea '{"tarea":"project"}'   # call one tool against your Moodle
-npm run mcpb      # build moodle-student-bridge.mcpb for Claude Desktop
+npm test
 ```
 
-Releases: pushing a `vX.Y.Z` tag publishes the package to npm from GitHub Actions (Trusted Publishing, with
-provenance) and creates the GitHub Release with the `.mcpb` attached. Changes: [CHANGELOG.md](CHANGELOG.md) (Spanish).
+```bash
+npm run probar -- ver_tarea '{"tarea":"projekt"}'
+```
 
-Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). MIT license.
+Der erste Befehl führt die Tests ohne Netz aus, der zweite ruft ein Werkzeug mit deinem Moodle auf. Mitmachen:
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Lizenz und Dank
+
+MIT-Lizenz, siehe [LICENSE](LICENSE). Programm und Idee: [MattSeb15](https://github.com/MattSeb15/moodle-student-bridge).

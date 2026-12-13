@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 🔒 Security issue / Problema de seguridad
-    url: https://github.com/MattSeb15/moodle-student-bridge/security/advisories/new
-    about: Report vulnerabilities privately / Reporta vulnerabilidades en privado
+  - name: 🔒 Sicherheitsproblem
+    url: https://github.com/Fafnir125/moodle-student-bridge/blob/main/SECURITY.md
+    about: So meldest du eine Sicherheitslücke vertraulich
