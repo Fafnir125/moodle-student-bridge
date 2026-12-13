@@ -89,16 +89,32 @@ test("zuletzt gelesene Dateien werden nicht erneut heruntergeladen", async () =>
   });
 });
 
-test("Aliase: der Vorfilter ersetzt genau dasselbe wie alle Regeln nacheinander", () => {
+test("Aliase: Groß-/Kleinschreibung, Sonderzeichen und Wortgrenzen", () => {
   const gente = [
     ["Juan", "Pérez García"], ["José", "Müller"], ["Pérez", "García López"], ["Groß", "Weiß"], ["İpek", "Yılmaz"], ["Nikos", "Παπαδόπουλος"], ["Anne-Marie", "O'Neil"], ["'Abd", "al-Rahman"],
   ].map(([firstname, lastname], i) => ({ id: i + 1, firstname, lastname, fullname: `${firstname} ${lastname}`, email: `p${i}.x@uni.test` }));
   const a = new Anonimizador({ activo: true, semilla: "s" });
   a.cargar(gente);
-  const todas = (t) => a.reglas.reduce((x, [re, alias]) => x.replace(re, alias), t);
-  for (const t of [
-    "Juan Pérez García López und JOSÉ MÜLLER", "GROẞ WEIẞ, groß weiß", "İpek Yılmaz", "nikos ΠΑΠΑΔΌΠΟΥΛΟΣ", "(anne-marie o'neil) schrieb P6.X@UNI.TEST", "xJuan Pérez", "hier steht niemand", "'Abd al-Rahman!", "_Juan Pérez_",
+  const A = (id) => aliasDe(id, "s");
+  for (const [t, esperado] of [
+    ["Juan Pérez García und JOSÉ MÜLLER", `${A(1)} und ${A(2)}`],
+    ["GROẞ WEIẞ, groß weiß", `${A(4)}, ${A(4)}`],
+    ["İpek Yılmaz", A(5)],
+    ["nikos ΠΑΠΑΔΌΠΟΥΛΟΣ", A(6)],
+    ["(anne-marie o'neil) schrieb P6.X@UNI.TEST", `(${A(7)}) schrieb ${A(7)}`],
+    ["xJuan Pérez", "xJuan Pérez"],
+    ["hier steht niemand", "hier steht niemand"],
+    ["'Abd al-Rahman!", `'${A(8)}!`],
+    ["_Juan Pérez_", `_${A(1)}_`],
   ])
-    assert.equal(a.aplicar(t), todas(t), t);
-  assert.ok(a.aplicar("Hallo Juan Pérez!").includes(aliasDe(1, "s")));
+    assert.equal(a.aplicar(t), esperado, t);
+});
+
+test("Aliase: lange Texte mit vielen Teilnehmenden bleiben schnell", () => {
+  const a = new Anonimizador({ activo: true, semilla: "s" });
+  a.cargar(Array.from({ length: 2000 }, (_, i) => ({ id: i + 1, firstname: `Mira${i % 50}x`, lastname: `Test${i}mann`, fullname: `Mira${i % 50}x Test${i}mann` })));
+  const t = "Das ist ein langer Text über Mira7x und Test7mann, Mira7x Test7mann. ".repeat(2000);
+  const t0 = Date.now();
+  assert.ok(!a.aplicar(t).includes("Mira7x Test7mann"));
+  assert.ok(Date.now() - t0 < 3000);
 });

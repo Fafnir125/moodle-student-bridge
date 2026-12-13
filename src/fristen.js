@@ -26,16 +26,16 @@ const ANTES_SEMANA = new RegExp(`(?:^|[^\\p{L}])(${DIAS_SEMANA.flat().join("|")}
 
 const PATRONES = [
   // 2026-12-15
-  { re: /(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)/g, leer: (m) => ({ a: +m[1], m: +m[2], d: +m[3] }) },
+  { re: /(?<!\d)((?:19|20)\d\d)-(\d\d)-(\d\d)(?!\d)/g, leer: (m) => ({ a: +m[1], m: +m[2], d: +m[3] }) },
   // 15.12.2026 · 15.12.26 · 15.12. · 15/12/2026
-  { re: /(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(20\d\d)(?!\d)|(\d\d)(?![\d:.]))?/g, leer: (m) => ({ d: +m[1], m: +m[2], a: m[3] ? +m[3] : m[4] ? 2000 + +m[4] : null, corto: !m[3] && !m[4] }) },
-  { re: /(?<!\d)(\d{1,2})\/(\d{1,2})\/(20\d\d)(?!\d)/g, leer: (m) => ({ d: +m[1], m: +m[2], a: +m[3] }) },
+  { re: /(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.(?:\s?((?:19|20)\d\d)(?!\d)|(\d\d)(?![\d:.]))?/g, leer: (m) => ({ d: +m[1], m: +m[2], a: m[3] ? +m[3] : m[4] ? 2000 + +m[4] : null, corto: !m[3] && !m[4] }) },
+  { re: /(?<!\d)(\d{1,2})\/(\d{1,2})\/((?:19|20)\d\d)(?!\d)/g, leer: (m) => ({ d: +m[1], m: +m[2], a: +m[3] }) },
   // „bis 15.12“ (ohne Punkt am Ende: nur nach einem passenden Wort)
   { re: /(?<=(?:^|[^\p{L}])(?:bis|am|zum|vom|den|ab|mo|di|mi|do|fr|sa|so)[.,]?\s+)(\d{1,2})\.(\d{1,2})(?![\d.]|\s*Uhr)/giu, leer: (m) => ({ d: +m[1], m: +m[2], a: null, corto: true }) },
   // 15. Dezember (2026) · 15 Dec 2026
-  { re: new RegExp(`(?<!\\d)(\\d{1,2})(?:\\.|st|nd|rd|th)?\\s*(${MES})(?!\\p{L})\\.?,?(?:\\s*(20\\d\\d))?`, "giu"), leer: (m) => ({ d: +m[1], m: MESES[m[2].toLowerCase()], a: m[3] ? +m[3] : null }) },
+  { re: new RegExp(`(?<!\\d)(\\d{1,2})(?:\\.|st|nd|rd|th)?\\s*(${MES})(?!\\p{L})\\.?,?(?:\\s*((?:19|20)\\d\\d))?`, "giu"), leer: (m) => ({ d: +m[1], m: MESES[m[2].toLowerCase()], a: m[3] ? +m[3] : null }) },
   // December 15(, 2026)
-  { re: new RegExp(`(?<!\\p{L})(${MES})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\d.:])(?:,?\\s*(20\\d\\d))?`, "giu"), leer: (m) => ({ d: +m[2], m: MESES[m[1].toLowerCase()], a: m[3] ? +m[3] : null }) },
+  { re: new RegExp(`(?<!\\p{L})(${MES})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\d.:])(?:,?\\s*((?:19|20)\\d\\d))?`, "giu"), leer: (m) => ({ d: +m[2], m: MESES[m[1].toLowerCase()], a: m[3] ? +m[3] : null }) },
 ];
 
 /** Kalendertag (UTC-Mitternacht in ms) oder null, wenn es den Tag nicht gibt. */
@@ -84,13 +84,17 @@ export function fechasEn(texto, ref) {
       const sem = antes.match(ANTES_SEMANA)?.[1];
       // Kurzformen wie „Do“ oder „So“ nur großgeschrieben: „so“ ist auch ein gewöhnliches Wort.
       const n = sem && (sem.length > 3 || /^\p{Lu}/u.test(sem)) ? DIAS_SEMANA.findIndex((l) => l.includes(sem.toLowerCase())) : -1;
-      salida.push({ dia, hora: null, sinAnio: !f.a, raro: n >= 0 && new Date(dia).getUTCDay() !== n, i, fin });
+      // Zeitraum „7.–18. Januar“: Das Datum ist das Ende, der Anfang steht davor.
+      const rango = antes.match(/(?<![\d.:]|(?:week|woche|kw|sitzung|teil|thema|nr\.?)\s*)(\d{1,2})\.?\s*(?:-|–|—|bis|to)\s*$/i);
+      const inicio = rango && +rango[1] > 0 && +rango[1] < f.d ? dia - (f.d - rango[1]) * DIA : null;
+      salida.push({ dia, inicio, hora: null, sinAnio: !f.a, raro: n >= 0 && new Date(dia).getUTCDay() !== n, i: inicio === null ? i : i - rango[0].length, fin });
     }
   salida.sort((a, b) => a.i - b.i);
   // Uhrzeit: kurz nach dem Datum und vor dem nächsten Datum.
   salida.forEach((f, k) => {
     const tras = texto.slice(f.fin, Math.min(f.fin + 30, salida[k + 1]?.i ?? Infinity));
-    const h = tras.match(/(?<!\d)([01]?\d|2[0-4]):([0-5]\d)(?!\d)/) ?? tras.match(/(?<!\d)([01]?\d|2[0-4])\.([0-5]\d)\s*(?:Uhr|h\b)/i) ?? tras.match(/(?<![\d.:])([01]?\d|2[0-4])()\s*(?:Uhr|h\b)/i);
+    // „10 - 12 Uhr“: Es zählt der Beginn.
+    const h = tras.match(/(?<![\d.:])([01]?\d|2[0-4])()\s*(?:-|–|bis)\s*\d{1,2}\s*(?:Uhr|h\b)/i) ?? tras.match(/(?<!\d)([01]?\d|2[0-4]):([0-5]\d)(?!\d)/) ?? tras.match(/(?<!\d)([01]?\d|2[0-4])\.([0-5]\d)\s*(?:Uhr|h\b)/i) ?? tras.match(/(?<![\d.:])([01]?\d|2[0-4])()\s*(?:Uhr|h\b)/i);
     if (h) f.hora = +h[1] === 24 ? "23:59" : `${h[1].padStart(2, "0")}:${h[2] || "00"}`;
   });
   return salida;
@@ -99,8 +103,8 @@ export function fechasEn(texto, ref) {
 // ------------------------------------------------------------------ Fristen erkennen
 
 const CLASES = [
-  ["Abgabe", /abgabe|abgeben|abzugeben|abgegeben|einreich|einzureichen|eingereicht|hochzuladen|hochladen|hausarbeit|hausaufgabe|portfolio|essay|expos[ée]|submission|submit|hand[ -]?in\b|assignment/i],
-  ["Prüfung", /klausur|prüfung|\bexam|kolloquium|testat|\b(?:kurz|online-?)?test\b|\bquiz/i],
+  ["Abgabe", /abgabe|abgeben|abzugeben|abgegeben|einreich|einzureichen|eingereicht|hochzuladen|hochladen|hausarbeit|seminararbeit|hausaufgabe|portfolio|essay|expos[ée]|submission|submit|hand[ -]?in\b|assignment/i],
+  ["Prüfung", /klausur(?![- ]?f[aä]ll)|(?<!über)prüfung|\bexam|kolloquium|testat|\b(?:kurz|online-?)?test\b|\bquiz/i],
   ["Vortrag", /referat|vortrag|präsentation|presentation/i],
   ["Anmeldung", /anmeld|abmeld|registrier|einschreib|rücktritt|registration|enrol/i],
   ["Frist", /frist|deadline|fällig|spätestens|stichtag|\bdue\b|verlängert/i],
@@ -120,7 +124,13 @@ function claseDe(antes, despues) {
   return mejor?.nombre ?? null;
 }
 
-const SIN_FECHA = /(?:\d+|ein|eine|zwei|drei|vier|fünf|sechs|acht)\s+(?:tage?n?|wochen?|monate?n?)\s+(?:nach|vor)\b|ende des semesters|semesterende|ende der vorlesungszeit|vorlesungsfreie|letzten? (?:sitzung|veranstaltung|vorlesung|termin|woche)|\bKW\s?\d{1,2}\b|kalenderwoche|wird (?:noch )?bekannt/i;
+/** Zwischen zwei Daten stehen nur Verbindungswörter und Uhrzeiten: „am 8.2. um 10:30 Uhr bzw. am 22.3.“. */
+const SOLO_ENLACE = /^(?:\s|[,;/&()+-]|–|\d{1,2}[:.]\d{2}|\d{1,2}(?=\s*Uhr)|(?:uhr|um|am|vom|von|und|oder|sowie|bzw\.?|and|or|from|on|at)(?!\p{L}))*$/iu;
+/** Die Zeile mit dem Datum nennt selbst eine gewöhnliche Sitzung: Dann gilt das Stichwort der Zeile davor nicht. */
+const SESION = /vorlesung|sitzung|übung(?!s)|tutorium|seminar(?!arbeit)|unterricht|lecture|\bclass\b/i;
+const VINETA = /^[-•▪‣*–]\s/;
+
+const SIN_FECHA = /ende (?:des|der) (?:[\p{L}\d.]+ )?prüfungs(?:zeitr|phase|period)|end of the (?:\w+ )?(?:exam|testing) period|(?:\d+|ein|eine|zwei|drei|vier|fünf|sechs|acht)\s+(?:tage?n?|wochen?|monate?n?)\s+(?:nach|vor)\b|ende des semesters|semesterende|ende der vorlesungszeit|vorlesungsfreie|letzten? (?:sitzung|veranstaltung|vorlesung|termin|woche)|\bKW\s?\d{1,2}\b|kalenderwoche|wird (?:noch )?bekannt/iu;
 
 /**
  * Fristen in einem Text: { fechas: [{ dia, hora, clase, cita, … }], sinFecha: [Zitat] }. Ein Datum zählt nur, wenn in
@@ -128,32 +138,44 @@ const SIN_FECHA = /(?:\d+|ein|eine|zwei|drei|vier|fünf|sechs|acht)\s+(?:tage?n?
  */
 export function fristenEn(texto, ref) {
   const lineas = texto.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l && !/^\|[\s:|-]+\|$/.test(l));
-  const porLinea = lineas.map((l) => fechasEn(l, ref));
+  const porLinea = lineas.map((l, n) => {
+    const fs = fechasEn(l, ref);
+    // PDF-Umbruch mitten im Datum: „am 4. Februar“ / „1985 …“.
+    const anio = fs.at(-1)?.sinAnio && fs.at(-1).fin >= l.length && lineas[n + 1]?.match(/^(?:19|20)\d\d(?![\d:]|\.\d)/);
+    return anio ? fechasEn(`${l} ${anio[0]}`, ref) : fs;
+  });
   const fechas = [];
   const sinFecha = [];
   lineas.forEach((l, n) => {
     const fs = porLinea[n];
     if (!fs.length) {
-      if (SIN_FECHA.test(l) && CLASES.some(([c, re]) => c !== "Vortrag" && re.test(l))) sinFecha.push(acortar(l, 180));
+      const vago = l.match(SIN_FECHA);
+      // In langen Absätzen mit dem Satz beginnen, in dem die Frist steht; sonst fiele sie beim Kürzen weg.
+      if (vago && CLASES.some(([c, re]) => c !== "Vortrag" && re.test(l))) sinFecha.push(acortar(l.slice(l.length > 180 ? l.slice(0, vago.index).search(/[^.!?]*$/) : 0).trim(), 180));
       return;
     }
+    let anterior = null; // Art des vorigen Datums in dieser Zeile
     fs.forEach((f, k) => {
       const ini = Math.max(fs[k - 1]?.fin ?? 0, f.i - 160);
       const fin = Math.min(fs[k + 1]?.i ?? l.length, f.fin + 160);
       let clase = claseDe(l.slice(ini, f.i), l.slice(f.fin, fin));
+      if (anterior && SOLO_ENLACE.test(l.slice(ini, f.i))) clase = anterior;
       let cita = l.slice(Math.max(0, f.i - 90), f.fin + 90).trim();
       if (!clase && fs.length === 1) {
         const libre = (j) => lineas[j] !== undefined && !porLinea[j].length;
         // Erst die Zeile danach (Tabelle: Datum, dann Thema) …
-        if (l.length < 40 && libre(n + 1)) clase = claseDe("", lineas[n + 1].slice(0, 160));
+        // oder Überschrift „20. Januar: Thema“, dann Text
+        const titulo = l.length < 40 || (f.i === 0 && l.length < 120 && /^\s*[:–|-]/.test(l.slice(f.fin)));
+        if (titulo && libre(n + 1)) clase = claseDe("", lineas[n + 1].slice(0, 160));
         if (clase) cita = `${l} ${acortar(lineas[n + 1], 120)}`;
         // … dann die davor, außer sie gehört erkennbar zum vorigen Datum.
-        else if (libre(n - 1) && (/:$/.test(lineas[n - 1]) || !porLinea[n - 2]?.length)) {
+        else if (libre(n - 1) && !SESION.test(l) && (l.length < 70 || /:$/.test(lineas[n - 1])) && !(l.length > 30 && VINETA.test(l) && VINETA.test(lineas[n - 1])) && (/:$/.test(lineas[n - 1]) || !porLinea[n - 2]?.length)) {
           clase = claseDe(lineas[n - 1].slice(-160), "");
           if (clase) cita = `${acortar(lineas[n - 1], 120)} ${cita}`;
         }
       }
-      if (clase) fechas.push({ dia: f.dia, hora: f.hora, sinAnio: f.sinAnio, raro: f.raro, clase, cita });
+      anterior = clase;
+      if (clase) fechas.push({ dia: f.dia, inicio: f.inicio, hora: f.hora, sinAnio: f.sinAnio, raro: f.raro, clase, cita });
     });
   });
   return { fechas, sinFecha };
@@ -211,18 +233,19 @@ export function registrarFristen({ herramienta, moodle, resolverCurso }) {
         if (!igual) lista.push({ ...h, otras: [] });
         else {
           igual.hora ??= h.hora;
+          igual.inicio ??= h.inicio;
           if (igual.fuente !== h.fuente && !igual.otras.includes(h.fuente)) igual.otras.push(h.fuente);
         }
       }
       const limite = hoy + dias * DIA;
-      const desde = vergangene ? -Infinity : hoy - 7 * DIA;
+      const desde = vergangene ? hoy - 365 * DIA : hoy - 7 * DIA;
       const visibles = lista.filter((x) => x.dia >= desde && x.dia <= limite).sort((a, b) => a.dia - b.dia || (a.hora ?? "99").localeCompare(b.hora ?? "99"));
       const viejas = lista.filter((x) => x.dia < desde).length;
       const lejanas = lista.filter((x) => x.dia > limite).length;
 
       const MAX = 40;
       const linea = (x) =>
-        `- ${FECHA.format(x.dia)}${x.hora ? `, ${x.hora}` : ""} (${enDias(Math.round((x.dia - hoy) / DIA))}) · ${x.clase} · ${nombreMateria(x.curso)}\n  „${x.cita}“ — ${x.fuente}${x.otras.length ? ` (auch: ${x.otras.slice(0, 2).join("; ")})` : ""}${x.sinAnio ? " · Jahr ergänzt" : ""}${x.raro ? " · ⚠ Wochentag passt nicht zum Datum, evtl. altes Semester" : ""}`;
+        `- ${FECHA.format(x.dia)}${x.hora ? `, ${x.hora}` : ""} (${enDias(Math.round((x.dia - hoy) / DIA))}) · ${x.clase}${x.inicio ? ` (ab ${FECHA.format(x.inicio)})` : ""} · ${nombreMateria(x.curso)}\n  „${x.cita}“ — ${x.fuente}${x.otras.length ? ` (auch: ${x.otras.slice(0, 2).join("; ")})` : ""}${x.sinAnio ? " · Jahr ergänzt" : ""}${x.raro ? " · ⚠ Wochentag passt nicht zum Datum, evtl. altes Semester" : ""}`;
       const partes = [`# Fristen · heute ist ${FECHA.format(hoy)}`];
       partes.push(visibles.length ? visibles.slice(0, MAX).map(linea).join("\n") : `Keine Frist mit Datum in den nächsten ${dias} Tagen gefunden.`);
       if (visibles.length > MAX) partes.push(`… und ${visibles.length - MAX} weitere: mit curso oder kleinerem dias eingrenzen.`);
@@ -233,8 +256,10 @@ export function registrarFristen({ herramienta, moodle, resolverCurso }) {
       partes.push("", "## Geprüft", `${cursos.length} Kurs${cursos.length === 1 ? "" : "e"}: ${cursos.map(nombreMateria).join(", ")}. Dateien: ${lectura.leidos.join(", ") || "keine"}.`);
       const fuera = c ? [] : todos.filter((x) => !cursos.includes(x));
       if (fuera.length) partes.push(`Nicht geprüft, weil älter: ${fuera.slice(0, 8).map(nombreMateria).join(", ")}${fuera.length > 8 ? ` und ${fuera.length - 8} weitere` : ""} (mit curso prüfbar).`);
+      const visitados = fuera.filter((x) => (x.lastaccess ?? 0) > ahora - 14 * 86400);
+      if (visitados.length) partes.push(`Davon kürzlich geöffnet: ${visitados.slice(0, 5).map((x) => `${nombreMateria(x)} [ID ${x.id}]`).join(", ")}. Steht dort noch eine Nachprüfung an, einzeln mit curso prüfen.`);
       partes.push(...avisosLectura(lectura, alle_dateien ? "" : " (curso + alle_dateien=true)"));
-      if (viejas) partes.push(`${viejas} vergangene Fristen ausgeblendet (vergangene=true).`);
+      if (viejas) partes.push(vergangene ? `${viejas} Daten liegen mehr als ein Jahr zurück.` : `${viejas} vergangene Fristen ausgeblendet (vergangene=true).`);
       if (lejanas) partes.push(`${lejanas} Fristen liegen später als ${dias} Tage (dias erhöhen).`);
       partes.push("Automatische Textsuche: Nenne die Quelle mit und behaupte nicht, dass es sonst keine Fristen gibt.");
       return partes.join("\n");

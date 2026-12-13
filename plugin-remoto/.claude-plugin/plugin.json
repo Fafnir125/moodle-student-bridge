@@ -1,7 +1,7 @@
 {
   "name": "moodle-student-bridge-remote",
   "displayName": "Moodle Student Bridge (Deutsch)",
-  "version": "1.13.0-de.1",
+  "version": "1.13.0-de.2",
   "description": "Claude über deinen eigenen Moodle-Student-Bridge-Server mit deinem Moodle nutzen: Fristen, Aufgaben, Noten, Anwesenheit, Kursdateien, Foren und Mitteilungen, mit interaktiven Widgets.",
   "author": {
     "name": "MattSeb15",

@@ -8,6 +8,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { generarClave } from "../src/remoto.js";
+import { CLAVE_DATOS } from "../src/salida.js";
 
 const PDF = Buffer.from("%PDF-1.4 apuntes de prueba");
 const TOKEN = "e".repeat(32);
@@ -201,7 +202,7 @@ test("Widgets: Fristen und Noten liefern Widget, Daten dafür und den üblichen 
 
     const v = await c.callTool({ name: "proximos_vencimientos", arguments: { dias: 7 } });
     assert.ok(texto(v).includes("/mod/assign/view.php?id=700"), "el texto de respaldo no cambia");
-    const [tarea, quiz] = v.structuredContent.eventos;
+    const [tarea, quiz] = v._meta[CLAVE_DATOS].eventos;
     assert.equal(tarea.nombre, "Informe final");
     assert.equal(tarea.tipo, "Aufgabe");
     assert.equal(tarea.entregar, `${moodle.url}/mod/assign/view.php?id=700&action=editsubmission`);
@@ -210,10 +211,10 @@ test("Widgets: Fristen und Noten liefern Widget, Daten dafür und den üblichen 
 
     const n = await c.callTool({ name: "resumen_notas", arguments: {} });
     assert.ok(texto(n).includes("Física"));
-    const [materia] = n.structuredContent.materias;
+    const [materia] = n._meta[CLAVE_DATOS].materias;
     assert.equal(materia.num, 7.5);
     assert.equal(materia.url, `${moodle.url}/grade/report/user/index.php?id=5`);
-    assert.ok(!JSON.stringify(n.structuredContent).includes(TOKEN), "el token tampoco sale en los datos del widget");
+    assert.ok(!JSON.stringify(n).includes(TOKEN), "el token tampoco sale en los datos del widget");
   } finally {
     await c.close().catch(() => {});
     srv.kill();

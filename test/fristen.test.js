@@ -70,6 +70,44 @@ test("Kurse und Dateien: laufende Kurse, erste Präsentation und Organisatorisch
   assert.equal(archivosProbables(s, { todos: true }).elegidos.length, 4);
 });
 
+test("Datum: Zeiträume, Uhrzeit von–bis und alte Jahreszahlen", () => {
+  const z = fechasEn("Einschreibung 7. – 18. Januar", REF);
+  assert.deepEqual(z.map((f) => [iso(f.inicio), iso(f.dia)]), [["2027-01-07", "2027-01-18"]], "Anfang und Ende");
+  assert.equal(fechasEn("Week 3 - 15 January", REF)[0].inicio, null, "die Nummer der Woche ist kein Anfang");
+  assert.deepEqual(eins("am 12.01.2027, 10 - 12 Uhr"), ["2027-01-12 10:00"], "es zählt der Beginn");
+  assert.deepEqual(eins("Urteil vom 4. Februar 1985"), ["1985-02-04"], "kein ergänztes Jahr");
+  assert.deepEqual(eins("Urteil vom 04.02.1985"), ["1985-02-04"]);
+  assert.deepEqual(fristenEn("Antrag eingereicht am 4. Februar\n1985 beim Gericht", REF).fechas.map((f) => iso(f.dia)), ["1985-02-04"], "Zeilenumbruch vor dem Jahr");
+});
+
+test("Frist: Überschrift mit Datum, zweiter Zeitraum und falsche Nachbarzeilen", () => {
+  const f = (t) => fristenEn(t, REF).fechas.map((x) => `${iso(x.dia)} ${x.clase}`);
+  assert.deepEqual(f("20. Januar: Lernen und Erinnern im höheren Lebensalter\nReferat: Gruppe 4"), ["2027-01-20 Vortrag"], "auch lange Überschriften");
+  assert.deepEqual(f("Registration is from 11-15 January and 1 - 5 February via the portal"), ["2027-01-15 Anmeldung", "2027-02-05 Anmeldung"]);
+  assert.deepEqual(f("Die Klausur findet am 08.02.2027 um 10:30 Uhr bzw. am 22.03.2027 um 10:30 Uhr statt."), ["2027-02-08 Prüfung", "2027-03-22 Prüfung"]);
+  assert.deepEqual(f("Klausur: 60 Minuten\nOnline-Vorlesung (u. a. am 12. Januar 2027)"), [], "das Datum gehört zur Vorlesung");
+  assert.deepEqual(f("• Betriebe müssen eine Erklärung abgeben\n• Stand: Die neue Regel gilt ab dem 20.1.2027 für große Betriebe"), [], "zwei getrennte Punkte");
+  assert.deepEqual(f("Überprüfung der Regel bis 20.1.2027"), []);
+  assert.deepEqual(f("Klausur-Fall zum Beschluss vom 20.1.2027"), []);
+  assert.deepEqual(f("Abgabe\nSeminararbeit: 15.3.2027"), ["2027-03-15 Abgabe"]);
+});
+
+test("Frist ohne Datum: Prüfungszeitraum, auch mitten in langen Absätzen", () => {
+  const lang = `Anforderungen: ${"Regelmäßige Teilnahme und Lektüre werden erwartet, ".repeat(5)}dazu ein Referat. Die Hausarbeit ist spätestens zum Ende des zweiten Prüfungszeitraums abzugeben. Viel Erfolg!`;
+  const [s] = fristenEn(lang, REF).sinFecha;
+  assert.match(s, /^Die Hausarbeit ist spätestens zum Ende des zweiten Prüfungszeitraums/);
+  assert.equal(fristenEn("Abgabe zum Ende der Prüfungszeiträume", REF).sinFecha.length, 1);
+});
+
+test("Dateien: Kursplan zählt als Syllabus, Gerichtsurteile werden nicht gelesen", () => {
+  const s = (namen) => [{ modules: namen.map((filename, i) => ({ name: filename, modname: "resource", contents: [{ type: "file", filename, fileurl: `w${i}` }] })) }];
+  const clave = (n) => archivosProbables(s([n])).elegidos[0].clave;
+  for (const n of ["Course Plan.pdf", "Überblick und Kursstruktur.docx", "Kursprogramm.pdf"]) assert.equal(clave(n), "Syllabus", n);
+  const r = archivosProbables(s(["Woche1.pdf", "EuGH_Muster_1985.pdf", "Urteil Beispiel.pdf", "Beurteilung.pdf", "Vorlesung Urteil.pdf"]), { todos: true });
+  assert.deepEqual(r.elegidos.map((x) => x.f.filename).sort(), ["Beurteilung.pdf", "Vorlesung Urteil.pdf", "Woche1.pdf"]);
+  assert.equal(r.total, 5, "ausgelassene Dateien werden mitgezählt");
+});
+
 // ------------------------------------------------------------------ nachgebautes Semester
 
 const HOY = enZona(Math.floor(Date.now() / 1000)).dia;
@@ -155,6 +193,25 @@ test("fristen_suchen: findet Infotext, Ankündigung und erste Präsentation ohne
   }
 });
 
+test("fristen_suchen: Namen ohne HTML-Zeichen, Textfeld ohne Text, kürzlich geöffnete alte Kurse", async () => {
+  const ahora = Math.floor(Date.now() / 1000);
+  const s = await semester({
+    core_enrol_get_users_courses: [
+      { id: 1, fullname: "Pädagogik", startdate: ahora - 60 * 86400 },
+      { id: 2, fullname: "Didaktik", startdate: ahora - 250 * 86400, enddate: ahora - 70 * 86400, lastaccess: ahora - 3 * 86400 },
+    ],
+    core_course_get_contents: [{ name: `${mas(9).corto}: Theorie &amp; Praxis`, summary: "<p>Referat: Gruppe 2</p>", modules: [{ id: 20, modname: "label", name: "Gruppenarbeit Thema A", description: "<p></p>" }] }],
+  });
+  try {
+    const t = await s.werkzeug({});
+    assert.match(t, /Abschnitt „.*Theorie & Praxis“/);
+    assert.match(t, /kürzlich geöffnet: Didaktik \[ID 2\]/);
+    assert.match(await s.schwerpunkte({ curso: "Pädagogik", anlass: "gruppenarbeit" }), /Gruppenarbeit Thema A/);
+  } finally {
+    s.cerrar();
+  }
+});
+
 test("fristen_suchen: meldet, was nicht ging, und bricht nicht ab", async () => {
   const s = await semester({ mod_forum_get_forums_by_courses: undefined, core_calendar_get_action_events_by_timesort: undefined });
   try {
@@ -202,6 +259,24 @@ test("Textstellen: Ausdrückliches zuerst, bloße Erwähnungen nur als Notlösun
   const g = pasajes([{ texto: "Gruppenarbeit\nMax. 4 Personen, Bewertungskriterien: Inhalt, Form", fuente: "G" }, ...textos], "gruppenarbeit");
   assert.deepEqual(g.map((x) => x.fuente), ["G"]);
   assert.ok(pasajes([{ texto: `Klausurthemen\n${"lang ".repeat(2000)}`, fuente: "L" }], "klausur")[0].cita.length < 1300);
+});
+
+test("Textstellen: englische Prüfungsfragen ja, Literatur und Lebensläufe nein", () => {
+  const buch = { archivo: true, fuente: "Kapitel 4.pdf, S. 7", texto: "Die Ergebnisse werden hier mit einem Schwerpunkt auf Lern-\nprozessen präsentiert, wie sie in der Forschung seit lan-\ngem beschrieben sind und weiter untersucht werden." };
+  const textos = [
+    buch,
+    { fuente: "Woche 2", texto: "Oral and written exam questions covered in today's lesson:\n– What is memory?" },
+    { fuente: "Plan", clave: "Syllabus", archivo: true, texto: "Final Test (50 p)\nReading: 20 marks\nEssay: 30 marks" },
+    { fuente: "Person", clave: "erste Präsentation", archivo: true, texto: "Beispielperson\nPsychologie mit Schwerpunkt im Bereich Lernen; Umsetzung fachlicher Anforderungen\nVorträge" },
+    { fuente: "Schluss", clave: "erste Präsentation", archivo: true, texto: "Schluss\nBewertung: die Ergebnisse einordnen" },
+  ];
+  assert.deepEqual(pasajes(textos, "klausur").map((x) => x.fuente).sort(), ["Plan", "Woche 2"]);
+  assert.ok(!pasajes(textos, "praesentation").some((x) => x.fuente === buch.fuente));
+  assert.equal(pasajes([{ ...buch, fuente: "Leitfaden Präsentation.pdf" }], "praesentation").length, 1, "der Dateiname passt");
+  assert.equal(pasajes([{ archivo: true, fuente: "Hinweise Hausarbeit.pptx, Folie 3", texto: "Umfang und Aufbau\n2.000 Wörter, 8 Seiten" }], "hausarbeit").length, 1, "das Stichwort steht nur im Dateinamen");
+  assert.equal(pasajes([{ fuente: "Woche 3", texto: "Possible oral questions for today:\n– What is learning?" }], "klausur").length, 1);
+  const [lang] = pasajes([{ fuente: "S", clave: "Syllabus", texto: `Schwerpunkt: Grundlagen\n${"Thema einer Woche\n".repeat(80)}Hausarbeit: 10 Seiten` }], "hausarbeit");
+  assert.match(lang.cita, /Hausarbeit: 10 Seiten/, "der Ausschnitt zeigt die Stelle zum Anlass");
 });
 
 test("schwerpunkte_suchen: Textstellen mit Quelle, Themenliste und Lücken", async () => {

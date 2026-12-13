@@ -1,5 +1,40 @@
 # Änderungen
 
+## 1.13.0-de.2 — 2026-12-13
+
+Verbesserungen nach dem ersten Test mit einem echten Moodle.
+
+**Fristen**
+
+- Gefunden werden jetzt auch Termine in langen Überschriften („20. Januar: Thema …“), der zweite Zeitraum einer Zeile („11–15 January and 1–5 February“) und Fristen wie „spätestens zum Ende des Prüfungszeitraums“.
+- Bei Zeiträumen steht auch der Anfang dabei, bei „10 - 12 Uhr“ zählt der Beginn.
+- Weniger falsche Treffer: alte Jahreszahlen (19xx), Überprüfungen, Klausurfälle und Termine, die zur Nachbarzeile gehören. Gerichtsurteile werden nicht mehr gelesen.
+- Hinweis auf ältere Kurse, die in den letzten 14 Tagen geöffnet wurden.
+
+**Schwerpunkte**
+
+- Kursplan, Kursprogramm und Kursstruktur gelten als Syllabus.
+- Englische Kurse: Prüfungsfragen und Punkteverteilung werden erkannt.
+- Nebenbei-Erwähnungen in Büchern und Aufsätzen fallen weg. Dafür zählen Folien aus „Hinweise Hausarbeit“ auch ohne das Stichwort.
+
+**Weniger Token**
+
+- Die KI bekommt bei Werkzeugen mit Ansicht nur noch den kurzen Text. Die ausführlichen Daten gehen über `_meta` direkt an die Ansicht. Claude Code las bisher nur diese Daten und nie den Text. ChatGPT und Cursor bekommen sie weiter als `structuredContent`.
+- `anuncios` schickt Texte nicht mehr doppelt.
+- Neue Einstellung `MOODLE_WIDGETS` (`0` schaltet die Daten für die Ansichten ab).
+- Im Text stehen jetzt auch: Erledigtes in `ver_curso`, Gewichte in `calificaciones`, eigene letzte Nachrichten in `mensajes` und ein Hinweis auf gekürzte Ankündigungen.
+
+**Behoben**
+
+- In Claude Code fehlte der KI bei `preparar_*` der Bestätigungscode.
+- `ver_curso` mit `seccion` kürzte den Abschnittstext in der Ansicht nach 600 Zeichen.
+
+**Anonymer Modus**
+
+- Namen werden Wort für Wort erkannt: Es bleibt kein zweiter Nachname mehr hinter dem Alias stehen, wenn Moodle ihn kennt. Auch „Nachname, Vorname“, Bindestriche, Zeilenumbrüche, Tabellenspalten und ae/oe/ue/ss werden erkannt.
+- Lehrende behalten ihren Namen auch dann, wenn jemand im Kurs ähnlich heißt.
+- `estado_conexion` zeigt, ob Teilnehmerlisten fehlen. Was nicht erkannt werden kann, steht in `PRIVACY.md`.
+
 ## 1.13.0-de.1 — 2026-12-13
 
 **Neu**

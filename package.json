@@ -1,6 +1,6 @@
 {
   "name": "moodle-student-bridge",
-  "version": "1.13.0-de.1",
+  "version": "1.13.0-de.2",
   "private": true,
   "description": "MCP-Server für Studierende (deutsche Fassung): verbindet Claude, Gemini, ChatGPT und andere MCP-Clients mit dem eigenen Moodle, ganz ohne API-Token der Hochschule.",
   "keywords": [

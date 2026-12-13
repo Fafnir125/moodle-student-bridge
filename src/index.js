@@ -25,6 +25,7 @@ import { createHash } from "node:crypto";
 import { faltantes, funcionesDelSitio, noSoportadas, ocultarActivo } from "./compatibilidad.js";
 import { arbolNotas, enlaceNavegador, metaUi, registrarWidgets, sanear, vistaPrevia } from "./widgets.js";
 import { anotacionesDe } from "./anotaciones.js";
+import { conDatos, modoDatos } from "./salida.js";
 import { MAX_TEXTO, acortar, lineaArchivo, urlCompleta } from "./texto.js";
 
 cargarEnv();
@@ -95,7 +96,7 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.13.0-de.1" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.13.0-de.2" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Werkzeuge für das eigene Moodle von Studierenden. Antworte auf Deutsch, sofern nicht anders gewünscht. Lesende Werkzeuge darfst du frei nutzen. " +
@@ -157,7 +158,7 @@ export function crearServidor() {
   const registradas = new Map();
   for (const h of HERRAMIENTAS) {
     const config = { title: anotacionesDe(h.nombre).title, description: h.descripcion, inputSchema: h.esquema, annotations: anotacionesDe(h.nombre), ...(h.ui ? { _meta: metaUi(h.ui) } : {}) };
-    registradas.set(h.nombre, s.registerTool(h.nombre, config, h.manejar));
+    registradas.set(h.nombre, s.registerTool(h.nombre, config, (args) => h.manejar(args, s.server.getClientVersion()?.name)));
   }
   registrarWidgets(s);
   registrarPrompts(s);
@@ -171,11 +172,11 @@ export function crearServidor() {
 /**
  * Registriert ein Werkzeug und macht aus jedem Fehler eine lesbare Meldung. Die Funktion liefert Text, ein
  * vollständiges MCP-Ergebnis oder `{ texto, datos }`, wenn es ein Widget gibt (`opciones.ui`): Der Text bleibt
- * die Antwort für den Assistenten und für Clients ohne Widgets; `datos` geht als structuredContent mit.
+ * die Antwort für den Assistenten und für Clients ohne Widgets; `datos` geht nur ans Widget (siehe salida.js).
  */
 function herramienta(nombre, descripcion, esquema, fn, opciones = {}) {
   const ui = opciones.ui ?? (nombre.startsWith("preparar_") ? "previa" : undefined);
-  HERRAMIENTAS.push({ nombre, descripcion, esquema, ui, manejar: async (args) => {
+  HERRAMIENTAS.push({ nombre, descripcion, esquema, ui, manejar: async (args, cliente) => {
     // Anonymer Modus: Die Aliase werden VOR dem Ausführen geladen; klappt das nicht, wird nichts ausgegeben (sperrt im Zweifel).
     if (anonimo.activo) {
       try {
@@ -185,20 +186,24 @@ function herramienta(nombre, descripcion, esquema, fn, opciones = {}) {
       }
     }
     let salida;
+    let datos;
     try {
       const r = await fn(args ?? {});
-      if (typeof r === "string" && ui === "previa") salida = { ...texto(r), structuredContent: vistaPrevia(r) };
-      else if (typeof r === "string") salida = texto(r);
-      else if (r && typeof r.texto === "string") salida = { ...texto(r.texto), ...(r.datos ? { structuredContent: r.datos } : {}) };
-      else salida = r;
+      if (typeof r === "string") {
+        salida = texto(r);
+        if (ui === "previa") datos = vistaPrevia(r);
+      } else if (r && typeof r.texto === "string") {
+        salida = texto(r.texto);
+        datos = r.datos;
+      } else salida = r;
     } catch (e) {
       const ayuda = ayudaError(e);
       salida = { content: [{ type: "text", text: `Fehler: ${e.message}${ayuda ? `\n${ayuda}` : ""}` }], isError: true };
     }
     // Letzte Schranke: Kein Text verlässt den Server mit dem Token darin (oder mit Namen von Mitstudierenden im anonymen Modus).
     for (const c of salida.content ?? []) if (c.type === "text") c.text = anonimo.aplicar(limpiar(c.text));
-    if (salida.structuredContent) salida.structuredContent = sanear(salida.structuredContent, (t) => anonimo.aplicar(limpiar(t)));
-    return salida;
+    if (datos) datos = sanear(datos, (t) => anonimo.aplicar(limpiar(t)));
+    return conDatos(salida, datos, modoDatos(cliente));
   } });
 }
 
@@ -359,7 +364,7 @@ herramienta(
         const otros = c.members.filter((m) => m.id !== userid).map((m) => m.fullname).join(", ");
         const ult = c.messages?.[0];
         return `- [${c.id}] ${c.name || otros || "(ohne Namen)"}${c.unreadcount ? ` · ${c.unreadcount} ungelesen` : ""}${
-          ult ? `\n  Zuletzt (${fecha(ult.timecreated)}): ${htmlATexto(ult.text).slice(0, 300)}` : ""
+          ult ? `\n  Zuletzt (${fecha(ult.timecreated)}): ${ult.useridfrom === userid ? "Du: " : ""}${htmlATexto(ult.text).slice(0, 300)}` : ""
         }`;
       })
       .join("\n");
@@ -390,21 +395,27 @@ herramienta(
         autor: d.userfullname ?? null,
         fecha: d.created,
         respuestas: d.numreplies || 0,
-        extracto: extracto(d.message, 400),
         texto: htmlATexto(d.message).slice(0, 4000),
         url: `${moodle().url}/mod/forum/discuss.php?d=${d.discussion}`,
       })),
     };
     if (!ds.length) return { texto: `Keine Ankündigungen in den letzten ${dias} Tagen.`, datos };
-    const texto = ds
+    let gekuerzt = false;
+    const corto = (d) => {
+      const t = extracto(d.message, 401);
+      if (t.length <= 400) return t;
+      gekuerzt = true;
+      return `${t.slice(0, 400)}…`;
+    };
+    const lista = ds
       .map(
         (d) =>
           `- [Diskussion ${d.discussion}] ${d.name}\n  ${d.curso} · ${d.foro} · ${d.userfullname ?? "?"} · ${fecha(d.created)}${
             d.numreplies ? ` · ${d.numreplies} Antworten` : ""
-          }\n  ${extracto(d.message, 400)}`,
+          }\n  ${corto(d)}`,
       )
       .join("\n");
-    return { texto, datos };
+    return { texto: gekuerzt ? `${lista}\n\nGekürzte Texte (…) ganz mit ver_discusion.` : lista, datos };
   },
   { ui: "anuncios" },
 );
@@ -607,7 +618,7 @@ herramienta(
     const secciones = await moodle().contenidosCurso(c.id);
     const q = seccion ? normalizar(seccion) : null;
     const base = moodle().url;
-    const salida = [`# ${c.fullname}`, `Links: Aktivität = ${base}/mod/<Typ>/view.php?id=<ID> · Datei = ${base} + Pfad (leer_archivo nimmt den Pfad direkt)`];
+    const salida = [`# ${c.fullname}`, `Links: Aktivität = ${base}/mod/<Typ>/view.php?id=<ID> · Datei = ${base} + Pfad (leer_archivo nimmt den Pfad direkt) · ✓ erledigt, ○ offen`];
     const datos = { curso: c.fullname, url: `${moodle().url}/course/view.php?id=${c.id}`, secciones: [] };
     for (const s of secciones) {
       if (q && !normalizar(s.name).includes(q)) continue;
@@ -615,7 +626,7 @@ herramienta(
       salida.push("", `## ${s.name}`);
       // Ganzer Kurs: lange Texte gekürzt. Ein einzelner Abschnitt kommt vollständig.
       if (s.summary) salida.push(q ? htmlATexto(s.summary) : acortar(htmlATexto(s.summary), 400, `ganz mit seccion: „${s.name}“`));
-      const sec = { nombre: s.name, resumen: s.summary ? htmlATexto(s.summary).slice(0, 600) : null, actividades: [] };
+      const sec = { nombre: s.name, resumen: s.summary ? q ? htmlATexto(s.summary) : acortar(htmlATexto(s.summary), 600, "ganz mit seccion") : null, actividades: [] };
       datos.secciones.push(sec);
       for (const m of s.modules) {
         if (m.uservisible === false) continue;
@@ -629,7 +640,7 @@ herramienta(
           archivos: (m.contents ?? []).filter((f) => f.type === "file").slice(0, 20).map((f) => ({ nombre: f.filename, url: enlaceNavegador(f.fileurl) })),
         });
         const deducible = m.url === `${base}/mod/${m.modname}/view.php?id=${m.id}`;
-        salida.push(`- [${m.modname} · ID ${m.id}] ${m.name}${m.url && !deducible ? ` → ${m.url}` : ""}`);
+        salida.push(`- [${m.modname} · ID ${m.id}] ${estado == null ? "" : estado === 1 || estado === 2 ? "✓ " : "○ "}${m.name}${m.url && !deducible ? ` → ${m.url}` : ""}`);
         if (m.description) {
           const desc = htmlATexto(m.description);
           salida.push(`  ${(q ? desc : acortar(desc, 250, `ganz mit ${m.modname === "assign" ? "ver_tarea" : "ver_actividad"} ${m.id}`)).replace(/\n/g, "\n  ")}`);
@@ -703,7 +714,8 @@ herramienta(
           i.itemtype === "course" ? "GESAMT IM KURS" : i.itemname || (i.itemtype === "category" ? "Zwischensumme der Kategorie" : "(ohne Namen)");
         const fb = i.feedback ? `\n  Kommentar: ${htmlATexto(i.feedback).replace(/\n/g, "\n  ")}` : "";
         const rango = htmlATexto(i.rangeformatted ?? "?");
-        return `- ${nombre}: ${i.gradeformatted || "—"} (Bereich ${rango}${i.percentageformatted ? `, ${i.percentageformatted}` : ""})${fb}`;
+        const peso = htmlATexto(i.weightformatted ?? "");
+        return `- ${nombre}: ${i.gradeformatted || "—"} (Bereich ${rango}${i.percentageformatted ? `, ${i.percentageformatted}` : ""}${/\d/.test(peso) ? `, Gewicht ${peso}` : ""})${fb}`;
       }),
     ].join("\n");
     return { texto, datos };
@@ -872,6 +884,9 @@ herramienta(
       `Seite: ${s.sitename} · ${s.siteurl}`,
       `Moodle ${s.release}`,
       `Modus: ${MODO_ESCRITURA ? "Lesen + SCHREIBEN (mit Bestätigung)" : "nur Lesen"}${MODO_RESTRINGIDO ? " + EINGESCHRÄNKT (Tests)" : ""}`,
+      ...(anonimo.activo
+        ? [`Anonymer Modus: ${anonimo.porAlias.size} Mitstudierende als Alias${anonimo.sinLista ? ` · ⚠ in ${anonimo.sinLista} Kurs(en) ist die Teilnehmerliste nicht lesbar, Namen daraus können stehen bleiben` : ""}`]
+        : []),
       ...(MODO_RESTRINGIDO ? ["", AVISO, ""] : []),
       `Hochladen von Dateien: ${s.uploadfiles ? `erlaubt (max. ${Math.round((s.usermaxuploadfilesize ?? 0) / 1048576)} MB pro Datei)` : "nicht erlaubt"}`,
       `Für dein Token verfügbare Funktionen der Seite: ${disponibles.size} · das MCP nutzt ${usadas.filter((f) => disponibles.has(f)).length}/${usadas.length}`,

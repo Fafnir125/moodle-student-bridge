@@ -1,6 +1,6 @@
 // Widgets (MCP Apps): interaktive Ansichten, die manche Clients (Claude, ChatGPT, VS Code …) im Chat
 // zeigen. Jedes Werkzeug mit Widget liefert weiterhin seinen üblichen Text, Clients ohne MCP Apps
-// verlieren also nichts; das Widget bekommt zusätzlich `structuredContent`.
+// verlieren also nichts; die Daten fürs Widget kommen getrennt vom Text (siehe salida.js).
 //
 //  - Keine Netzanfragen aus dem Widget (leere CSP): Alles kommt mit dem Ergebnis des Werkzeugs.
 //  - Links öffnen sich über `openLink` des Clients (Anmeldung in Moodle mit der eigenen Sitzung).
@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, registerAppResource } from "@modelcontextprotocol/ext-apps/server";
 import { htmlATexto } from "./moodle.js";
+import { CLAVE_DATOS } from "./salida.js";
 
 export const UI = Object.fromEntries(
   ["vencimientos", "notas", "cursos", "calendario", "participantes", "calificaciones", "tarea", "asistencia", "inicio", "atrasados", "curso", "mensajes", "conversacion", "anuncios", "discusion", "notificaciones", "grupos", "previa", "archivos", "resultado"].map((c) => [c, `ui://moodle-student-bridge/${c}.html`]),
@@ -222,6 +223,7 @@ details.mas[open] .previa, details.mas[open] .vmas, details.mas:not([open]) .vme
 const COMUN = `
 const { App, applyDocumentTheme, applyHostFonts } = MCPAPPS;
 const raiz = document.getElementById("raiz");
+const CLAVE_DATOS = ${JSON.stringify(CLAVE_DATOS)};
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const DIA = 86400;
 const ahora = () => Math.floor(Date.now() / 1000);
@@ -315,11 +317,13 @@ raiz.addEventListener("click", (e) => {
 raiz.addEventListener("input", (e) => { if (typeof alEscribir === "function") alEscribir(e.target); });
 app.onhostcontextchanged = (ctx) => tema(ctx);
 app.ontoolresult = (r) => {
-  if (r.isError || !r.structuredContent) {
+  // Üblich ist _meta; ChatGPT und Cursor bekommen structuredContent (siehe salida.js).
+  const d = r._meta?.[CLAVE_DATOS] ?? r.structuredContent ?? window.openai?.toolResponseMetadata?.[CLAVE_DATOS];
+  if (r.isError || !d) {
     raiz.innerHTML = '<div class="vacio texto">' + esc(r.content?.find((c) => c.type === "text")?.text ?? "Keine Daten.") + "</div>";
     return;
   }
-  datos = r.structuredContent;
+  datos = d;
   pintar();
 };
 if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
@@ -856,7 +860,7 @@ function pintar() {
   html += lista.map((d) => '<div style="border-bottom:1px solid var(--borde);padding:6px 0"><div class="fila" style="justify-content:space-between;align-items:flex-start"><div>' +
     '<div style="font-weight:600">' + enlace(d.url, d.titulo) + '</div><div class="sub">' + esc(d.curso) + (d.autor ? " · " + esc(d.autor) : "") + " · " + esc(hace(d.fecha)) + "</div></div>" +
     (d.respuestas ? '<span class="pastilla">💬 ' + d.respuestas + "</span>" : "") + "</div>" +
-    (d.texto || d.extracto ? '<div style="margin-top:3px">' + plegable(d.texto ?? d.extracto, 220) + "</div>" : "") + "</div>").join("");
+    (d.texto ? '<div style="margin-top:3px">' + plegable(d.texto, 220) + "</div>" : "") + "</div>").join("");
   raiz.innerHTML = html;
 }
 `;

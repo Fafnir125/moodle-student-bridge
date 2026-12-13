@@ -20,7 +20,11 @@ const LEGIBLE = /\.(pdf|pptx|docx)$/i;
 const ORGANIZATIVO = /organisat|orga(?!n)|einführ|einfuehr|einleitung|intro|kick.?off|semesterplan|seminarplan|ablauf|zeitplan|terminplan|termine|syllabus|modulbeschreib|kursplan|fristen|leistung|prüfung|pruefung|klausur|auftakt|willkommen|überblick|(?<!\d)01(?!\d)|^\D*1(?!\d)/i;
 
 /** Syllabus, Seminarplan und Ähnliches: neben der ersten Präsentation die wichtigste Quelle. */
-const SYLLABUS = /syllabus|sillabus|seminarplan|semesterplan|kursplan|veranstaltungsplan|modulbeschreib|modulhandbuch|course ?outline/i;
+const SYLLABUS = /syllabus|sillabus|seminarplan|semesterplan|kursplan|veranstaltungsplan|modulbeschreib|modulhandbuch|kurs(?:struktur|programm|übersicht)|course ?(?:outline|plan|program|overview)/i;
+
+/** Gerichtsurteile: voller Daten und „eingereicht“, aber nie mit Fristen des Kurses. Werden nicht gelesen. */
+const URTEIL = /(?<!\p{L})(?:urteil|eugh|bverfg|bverwg|bgh)(?!\p{L})/iu;
+const esUrteil = (x) => !/\.pptx$/i.test(x.f.filename) && URTEIL.test(x.texto) && !/folie|vorlesung|sitzung|klausur|prüfung|leitfaden|hinweis|aufgabe/i.test(x.texto);
 
 /**
  * Dateien, in denen Fristen und Anforderungen am ehesten stehen: die erste Präsentation und alles, was nach Organisation
@@ -36,11 +40,11 @@ export function archivosProbables(secciones, { todos: alle = false, antes = null
   const unicos = todos.filter((x, i) => todos.findIndex((y) => y.f.fileurl === x.f.fileurl) === i);
   // „clave“ kennzeichnet die beiden wichtigsten Quellen: Syllabus und erste Präsentation.
   for (const x of unicos) if (SYLLABUS.test(x.texto)) x.clave = "Syllabus";
-  const sesiones = unicos.filter((x) => !x.clave);
-  const primera = sesiones.find((x) => /\.pptx$/i.test(x.f.filename) || /folie|präsentation|praesentation|slides|vorlesung|\bvl|sitzung/i.test(x.texto)) ?? sesiones[0];
+  const sesiones = unicos.filter((x) => !x.clave && !esUrteil(x));
+  const primera = sesiones.find((x) => /\.pptx$/i.test(x.f.filename) || /folie|präsentation|praesentation|slides|vorlesung|lecture|\bvl|sitzung/i.test(x.texto)) ?? sesiones[0];
   if (primera) primera.clave = "erste Präsentation";
   const peso = (x) => (x.clave ? 0 : antes?.test(x.texto) ? 1 : ORGANIZATIVO.test(x.texto) ? 2 : unicos.indexOf(x) >= unicos.length - 2 ? 3 : 4);
-  const elegidos = unicos.filter((x) => alle || peso(x) < 3).sort((x, y) => peso(x) - peso(y));
+  const elegidos = unicos.filter((x) => (x.clave || !esUrteil(x)) && (alle || peso(x) < 3)).sort((x, y) => peso(x) - peso(y));
   return { elegidos: elegidos.slice(0, max), total: unicos.length };
 }
 
@@ -76,7 +80,7 @@ export async function textosDeCursos(m, cursos, { todosArchivos = false, antes }
   const desde = Math.floor(Date.now() / 1000) - 240 * 86400;
   const fallos = [];
   const seguro = (p, que) => p.catch((e) => (fallos.push(`${que} (${e.message})`), null));
-  const [contenidos, tareas, anuncios] = await Promise.all([
+  const [crudos, tareas, anuncios] = await Promise.all([
     Promise.all(cursos.map((x) => seguro(m.contenidosCurso(x.id), `Kurs ${nombreMateria(x)}`))),
     seguro(m.tareas(ids), "Aufgaben"),
     seguro(
@@ -85,6 +89,10 @@ export async function textosDeCursos(m, cursos, { todosArchivos = false, antes }
     ),
   ]);
 
+  // Namen kommen von Moodle mit HTML-Zeichen („Theorie &amp; Praxis“).
+  const limpio = (x) => ({ ...x, name: htmlATexto(x.name ?? "") });
+  const contenidos = crudos.map((ss) => ss?.map((s) => ({ ...limpio(s), modules: s.modules.map(limpio) })));
+
   const textos = [];
   cursos.forEach((curso, i) => {
     for (const s of contenidos[i] ?? []) {
@@ -92,7 +100,8 @@ export async function textosDeCursos(m, cursos, { todosArchivos = false, antes }
       for (const mod of s.modules) {
         if (mod.uservisible === false) continue;
         const info = mod.modname === "label"; // der Name eines Textfelds ist nur der Anfang seines Textes
-        textos.push({ curso, texto: `${info ? "" : `${mod.name}\n`}${htmlATexto(mod.description ?? "")}`, fuente: info ? `Infotext in „${s.name}“` : `„${mod.name}“ [${mod.modname} · ID ${mod.id}]` });
+        const cuerpo = htmlATexto(mod.description ?? "");
+        textos.push({ curso, texto: info ? cuerpo || mod.name : `${mod.name}\n${cuerpo}`, fuente: info ? `Infotext in „${s.name}“` : `„${mod.name}“ [${mod.modname} · ID ${mod.id}]` });
       }
     }
   });
@@ -130,7 +139,7 @@ export async function textosDeCursos(m, cursos, { todosArchivos = false, antes }
       ilegibles.push(html ? pagina : `${f.filename} → ${rutaArchivo(f.fileurl, m.url)}`);
       if (!ps) return;
     } else if (!html) leidos.push(f.filename);
-    for (const p of ps) textos.push({ curso, texto: p.texto, fuente: html ? pagina : `${f.filename}${p.lugar ? `, ${p.lugar}` : ""}`, clave });
+    for (const p of ps) textos.push({ curso, texto: p.texto, fuente: html ? pagina : `${f.filename}${p.lugar ? `, ${p.lugar}` : ""}`, clave, archivo: !html });
   });
   return { textos, contenidos, claves, leidos, ilegibles, omitidos, fallos };
 }

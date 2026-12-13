@@ -343,8 +343,9 @@ Mit `sitios` und `cambiar_sitio` wechselst du. Aktiv ist immer eine Seite; beim 
 
 Mit `MOODLE_ANONIMO=1` sieht die KI Mitstudierende nur als feste Aliase (`Studi-7KQ2`). Namen in mehreren
 Schreibweisen und E-Mail-Adressen werden in **jeder** Ausgabe ersetzt, auch in Foren und Mitteilungen. Lehrende und
-du selbst bleiben unverändert. Lassen sich die Aliase nicht laden, kommt ein Fehler statt der Namen. Ein einzelner
-Vorname oder Spitzname in einem Text wird nicht erkannt.
+du selbst bleiben unverändert. Lassen sich die Aliase nicht laden, kommt ein Fehler statt der Namen. Manche Namen
+können trotzdem stehen bleiben, zum Beispiel einzelne Vornamen oder Personen, die nicht in der Teilnehmerliste sind:
+[Grenzen des anonymen Modus](PRIVACY.md#anonymer-modus-was-er-kann-und-was-nicht).
 
 ## Einstellungen
 
@@ -356,6 +357,7 @@ Vorname oder Spitzname in einem Text wird nicht erkannt.
 | `MOODLE_PAGINAS_POR_LECTURA` | Gescannte PDF-Seiten pro Aufruf (Standard `5`, höchstens `20`) |
 | `MOODLE_TEXTO_POR_LECTURA` | Zeichen beim ersten Lesen einer langen Datei (Standard `15000`; `60000` wie im Original) |
 | `MOODLE_ASISTENCIA_MINIMA` | Verlangte Anwesenheit in Prozent (Standard `70`; `0` ohne Vorgabe) |
+| `MOODLE_WIDGETS` | Daten für die Ansichten im Chat: leer = automatisch, `0` = aus, `meta` oder `structured` erzwingt einen Weg (siehe [docs/WIDGETS.md](docs/WIDGETS.md)) |
 | `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` zeigt auch Werkzeuge, die dein Moodle nicht unterstützt |
 | `MOODLE_ESCRITURA` | `1` schaltet den Schreibmodus ein |
 | `MOODLE_ANONIMO` | `1` zeigt Mitstudierende als Alias |

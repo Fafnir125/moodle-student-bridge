@@ -31,6 +31,18 @@ Manche Werkzeuge zeigen im Chat eine **interaktive Ansicht** im Moodle-Stil. Sie
 Alle mit MCP Apps, zum Beispiel Claude, ChatGPT und VS Code. Die übrigen bekommen denselben Inhalt als Text. Auch die KI
 erhält immer den Text.
 
+## Was die KI liest
+
+Die KI bekommt den kurzen Text. Die ausführlichen Daten gehen getrennt ans Widget und kosten keine Token:
+
+| Client | Daten fürs Widget | Liest die KI sie mit? |
+| --- | --- | --- |
+| Claude, Claude Code, VS Code und alle übrigen | `_meta` | nein |
+| ChatGPT, Cursor | `structuredContent`, weil sie `_meta` nicht zuverlässig weitergeben | ja |
+
+Mit `MOODLE_WIDGETS` änderst du das: `0` schickt keine Daten (das Widget zeigt dann nur den Text), `meta` und
+`structured` erzwingen einen der beiden Wege.
+
 ## Datenschutz und Sicherheit
 
 - Widgets bauen keine Netzwerkverbindungen auf: Ihre Sicherheitsrichtlinie (CSP) erlaubt keine Domain.

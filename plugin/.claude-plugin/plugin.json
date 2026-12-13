@@ -1,7 +1,7 @@
 {
   "name": "moodle-student-bridge",
   "displayName": "Moodle Student Bridge (Deutsch)",
-  "version": "1.13.0-de.1",
+  "version": "1.13.0-de.2",
   "description": "Claude mit deinem Moodle nutzen: Fristen, Aufgaben, Noten, Anwesenheit, Kursdateien, Foren und Mitteilungen. Standardmäßig nur Lesen; der optionale Schreibmodus fragt immer nach einer Bestätigung.",
   "author": {
     "name": "MattSeb15",
