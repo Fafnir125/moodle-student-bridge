@@ -29,7 +29,7 @@ const multirespuesta =
     .join("") +
   "</div>";
 
-test("restringidoActivo: hacen falta las tres llaves y nunca en remoto", () => {
+test("restringidoActivo: alle drei Schlüssel nötig und remote nie nur damit", () => {
   const ok = { MOODLE_MODO_RESTRINGIDO: "1", MOODLE_ESCRITURA: "1", MOODLE_ACEPTO_RESPONSABILIDAD: "si" };
   assert.equal(restringidoActivo(ok), true);
   assert.equal(restringidoActivo({ ...ok, MOODLE_ACEPTO_RESPONSABILIDAD: "SI" }), true);
@@ -41,31 +41,31 @@ test("restringidoActivo: hacen falta las tres llaves y nunca en remoto", () => {
   assert.equal(restringidoActivo({ ...ok, MOODLE_REMOTO_RESTRINGIDO: "1", MOODLE_REMOTO_ESCRITURA: "1" }, { remoto: true }), true);
 });
 
-test("seguridad: las funciones de intentos solo con el modo restringido", () => {
+test("Sicherheit: Versuchsfunktionen nur im eingeschränkten Modus", () => {
   for (const f of ["mod_quiz_start_attempt", "mod_quiz_save_attempt", "mod_quiz_process_attempt", "mod_quiz_get_attempt_data"]) {
-    assert.match(motivoFuncionNoPermitida(f, { escritura: true }), /modo restringido/, f);
+    assert.match(motivoFuncionNoPermitida(f, { escritura: true }), /eingeschränkten Modus/, f);
     assert.equal(motivoFuncionNoPermitida(f, { escritura: true, restringido: true }), null, f);
   }
 });
 
-test("parsearPreguntaViva: opciones con letra, marcada, sequencecheck y sin la bandera", () => {
+test("parsearPreguntaViva: Antworten mit Buchstabe, Markierung, sequencecheck und ohne Flagge", () => {
   const p = parsearPreguntaViva(multichoice(1));
   assert.equal(p.enunciado, "¿Qué conectivo es la implicación?");
   assert.deepEqual(p.fijos, [{ name: "q9:3_:sequencecheck", value: "1" }]);
   assert.deepEqual(p.opciones.map((o) => [o.letra, o.texto, o.value, o.marcada]), [["a", "p ∨ q", "0", false], ["b", "p ∧ q", "1", true], ["c", "p → q", "2", false]]);
 });
 
-test("camposRespuesta: marca exactamente lo indicado (letra o texto) y rechaza lo ambiguo", () => {
+test("camposRespuesta: markiert genau das Genannte (Buchstabe oder Text) und lehnt Mehrdeutiges ab", () => {
   const p = parsearPreguntaViva(multichoice());
   assert.deepEqual(camposRespuesta(p, "c").campos, [{ name: "q9:3_:sequencecheck", value: "1" }, { name: "q9:3_answer", value: "2" }]);
   assert.equal(camposRespuesta(p, "C)").resumen, "c");
   assert.equal(camposRespuesta(p, "p ∧ q").campos.at(-1).value, "1");
-  assert.throws(() => camposRespuesta(p, "p"), /No pude identificar/);
+  assert.throws(() => camposRespuesta(p, "p"), /Nicht eindeutig erkannt/);
   assert.throws(() => camposRespuesta(p, "q"), (e) => /\(a, b, c\)/.test(e.message) && !/p → q|p ∧ q|p ∨ q/.test(e.message), "sin coincidencias parciales ni opciones en el error");
-  assert.throws(() => camposRespuesta(p, "   "), /vacía/);
+  assert.throws(() => camposRespuesta(p, "   "), /leer/);
 });
 
-test("camposRespuesta: varias opciones, emparejamiento y texto libre", () => {
+test("camposRespuesta: mehrere Antworten, Zuordnung und freier Text", () => {
   const m = parsearPreguntaViva(multirespuesta);
   const c = camposRespuesta(m, "a y c").campos;
   assert.deepEqual(c.filter((x) => /choice/.test(x.name)), [{ name: "q9:4_choice0", value: "1" }, { name: "q9:4_choice1", value: "0" }, { name: "q9:4_choice2", value: "1" }]);
@@ -74,16 +74,16 @@ test("camposRespuesta: varias opciones, emparejamiento y texto libre", () => {
       '<select name="q9:5_sub1"><option value="0">Elegir…</option><option value="1">Agua</option><option value="2">Sal</option></select></div>',
   );
   assert.deepEqual(camposRespuesta(sel, "1=agua; 2=sal").campos.slice(1), [{ name: "q9:5_sub0", value: "1" }, { name: "q9:5_sub1", value: "2" }]);
-  assert.throws(() => camposRespuesta(sel, "1=agua"), /cada uno de los 2/);
+  assert.throws(() => camposRespuesta(sel, "1=agua"), /jedes der 2/);
   const txt = parsearPreguntaViva('<input type="hidden" name="q9:6_:sequencecheck" value="1" /><div class="ablock"><input type="text" name="q9:6_answer" value="" /></div>');
   assert.deepEqual(camposRespuesta(txt, "Quito").campos.at(-1), { name: "q9:6_answer", value: "Quito" });
-  assert.equal(camposRespuesta(txt, "Quito").resumen, "texto de 5 caracteres");
-  assert.equal(camposRespuesta(sel, "1=agua; 2=sal").resumen, "elementos 1, 2 emparejados");
+  assert.equal(camposRespuesta(txt, "Quito").resumen, "Text mit 5 Zeichen");
+  assert.equal(camposRespuesta(sel, "1=agua; 2=sal").resumen, "Elemente: 1, 2 zugeordnet");
 });
 
-test("modo ciego: la vista nunca contiene el enunciado ni el texto de las opciones", () => {
+test("Blindmodus: die Ansicht enthält nie den Fragetext oder den Text der Antworten", () => {
   const v = vistaCiega({ slot: 3, number: 1, type: "multichoice", maxmark: 2 }, parsearPreguntaViva(multichoice(1)));
-  assert.match(v, /Opciones: a, b, c \(una\) · marcada: b/);
+  assert.match(v, /Antworten: a, b, c \(eine\) · markiert: b/);
   assert.doesNotMatch(v, /implicación|p → q|p ∧ q|p ∨ q/);
   const sinLetras = parsearPreguntaViva('<input type="hidden" name="q1:1_:sequencecheck" value="1" /><div class="qtext">X</div><div class="ablock"><input type="radio" name="q1:1_answer" value="0" id="r0" /><label for="r0">Uno</label><input type="radio" name="q1:1_answer" value="1" id="r1" /><label for="r1">Dos</label></div>');
   assert.deepEqual(sinLetras.opciones.map((o) => o.letra), ["a", "b"], "letras por posición si Moodle no numera");
@@ -142,7 +142,7 @@ function herramientas(m) {
   return { mapa, confirmaciones };
 }
 
-test("flujo restringido: ver → preparar → confirmar inicio → ver preguntas → marcar → enviar", async () => {
+test("eingeschränkter Ablauf: ansehen → vorbereiten → Start bestätigen → Fragen ansehen → markieren → abgeben", async () => {
   const llamadas = moodleQuiz();
   const m = new Moodle({ url: "https://m.test", token: "t", escritura: true, restringido: true });
   const { mapa, confirmaciones } = herramientas(m);
@@ -150,26 +150,26 @@ test("flujo restringido: ver → preparar → confirmar inicio → ver preguntas
 
   const ver = await mapa.get("restringido_ver_cuestionario")({ cuestionario: "practica" });
   assert.ok(ver.startsWith(AVISO), "toda salida empieza con el aviso");
-  assert.match(ver, /Tiempo límite: 10 min · Intentos: 0\/2/);
+  assert.match(ver, /Zeitbegrenzung: 10 min · Versuche: 0\/2/);
 
   const sinAceptar = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica" });
-  assert.doesNotMatch(sinAceptar, /Código de confirmación/, "sin aceptar los riesgos no hay código");
+  assert.doesNotMatch(sinAceptar, /Bestätigungscode/, "sin aceptar los riesgos no hay código");
   for (const r of RIESGOS) assert.ok(sinAceptar.includes(r), "muestra todos los riesgos completos");
   const prep = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica", acepto_riesgos: true });
-  assert.match(prep, /CONSUME un intento/);
+  assert.match(prep, /ein Versuch VERBRAUCHT/);
   assert.ok(!nombres().includes("mod_quiz_start_attempt"), "preparar no inicia nada");
-  const codigo = prep.match(/Código de confirmación: (\w{6})/)[1];
+  const codigo = prep.match(/Bestätigungscode: (\w{6})/)[1];
   const ini = await ejecutar(m, confirmaciones.tomar(codigo), {});
-  assert.match(ini.texto, /Intento iniciado \(id 900\)/);
+  assert.match(ini.texto, /Versuch gestartet \(ID 900\)/);
 
   const preg = await mapa.get("restringido_ver_preguntas")({ intento: 900 });
-  assert.match(preg, /NO las respondas/);
-  assert.match(preg, /Opciones: a, b, c/);
+  assert.match(preg, /beantworte sie NICHT/);
+  assert.match(preg, /Antworten: a, b, c/);
   assert.match(preg, /https:\/\/m\.test\/mod\/quiz\/attempt\.php\?attempt=900&page=0/);
   assert.doesNotMatch(preg, /implicación|p → q|p ∧ q|p ∨ q/, "el asistente no recibe la pregunta");
 
   const marc = await mapa.get("restringido_marcar")({ intento: 900, pregunta: 3, respuesta: "c" });
-  assert.match(marc, /marcado «c»/);
+  assert.match(marc, /markiert „c“/);
   assert.doesNotMatch(marc, /p → q/);
   const guardado = llamadas.find((l) => l.fn === "mod_quiz_save_attempt").p;
   assert.equal(guardado.get("data[0][name]"), "q9:3_:sequencecheck");
@@ -177,18 +177,18 @@ test("flujo restringido: ver → preparar → confirmar inicio → ver preguntas
   assert.equal(guardado.get("data[1][value]"), "2");
 
   const env = await mapa.get("restringido_preparar_envio")({ intento: 900 });
-  assert.match(env, /sin responder: 1/);
-  assert.match(env, /DEFINITIVO/);
+  assert.match(env, /nicht beantwortet: 1/);
+  assert.match(env, /ENDGÜLTIG/);
   assert.ok(!nombres().includes("mod_quiz_process_attempt"), "preparar envío no envía");
-  const fin = await ejecutar(m, confirmaciones.tomar(env.match(/Código de confirmación: (\w{6})/)[1]), {});
-  assert.match(fin.texto, /enviado/);
+  const fin = await ejecutar(m, confirmaciones.tomar(env.match(/Bestätigungscode: (\w{6})/)[1]), {});
+  assert.match(fin.texto, /abgegeben/);
   assert.equal(llamadas.find((l) => l.fn === "mod_quiz_process_attempt").p.get("finishattempt"), "1");
 });
 
-test("se niega con Safe Exam Browser y con contraseña ausente, sin iniciar nada", async () => {
+test("verweigert bei Safe Exam Browser und fehlendem Kennwort, ohne etwas zu starten", async () => {
   const llamadas = moodleQuiz();
   const fetchBase = globalThis.fetch;
-  for (const [regla, re] of [["quizaccess_seb", /Safe Exam Browser/], ["quizaccess_password", /contraseña/]]) {
+  for (const [regla, re] of [["quizaccess_seb", /Safe Exam Browser/], ["quizaccess_password", /Kennwort/]]) {
     globalThis.fetch = async (u, init) => {
       const fn = new URLSearchParams(init.body).get("wsfunction");
       if (fn === "mod_quiz_get_quiz_access_information") return Response.json({ canattempt: true, accessrules: [], activerulenames: [regla], preventaccessreasons: [] });
@@ -198,14 +198,14 @@ test("se niega con Safe Exam Browser y con contraseña ausente, sin iniciar nada
     const { mapa } = herramientas(m);
     const r = await mapa.get("restringido_preparar_intento")({ cuestionario: "practica", acepto_riesgos: true });
     assert.match(r, re);
-    assert.doesNotMatch(r, /Código de confirmación/);
+    assert.doesNotMatch(r, /Bestätigungscode/);
   }
   assert.ok(!llamadas.some((l) => l.fn === "mod_quiz_start_attempt"));
 });
 
-test("sin modo restringido el cliente nunca inicia un intento", async () => {
+test("ohne eingeschränkten Modus startet der Client nie einen Versuch", async () => {
   const llamadas = moodleQuiz();
   const m = new Moodle({ url: "https://m.test", token: "t", escritura: true });
-  await assert.rejects(ejecutar(m, { tipo: "quiz_iniciar", quizid: 30 }, {}), /modo restringido/);
+  await assert.rejects(ejecutar(m, { tipo: "quiz_iniciar", quizid: 30 }, {}), /eingeschränkten Modus/);
   assert.ok(!llamadas.some((l) => l.fn === "mod_quiz_start_attempt"));
 });

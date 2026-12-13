@@ -20,7 +20,7 @@ const formHtml =
   ' <ion-item class="ion-text-wrap"> <ion-label>Presente</ion-label> <ion-radio slot="end" value="2241"></ion-radio> </ion-item>' +
   ' <ion-item class="ion-text-wrap"> <ion-label>Falta Justificada</ion-label> <ion-radio slot="end" value="2244"></ion-radio> </ion-item> </ion-radio-group></div>';
 
-test("parsearVistaAsistencia: sesiones abiertas, estadísticas y descripción", () => {
+test("parsearVistaAsistencia: offene Termine, Statistik und Beschreibung", () => {
   const v = parsearVistaAsistencia(vistaHtml());
   assert.deepEqual(v.sesiones, [{ cuando: "vie 20 nov 2026 9AM - 9:10AM", sessid: 15546 }]);
   assert.equal(v.stats.sessionscompleted, "10");
@@ -29,14 +29,14 @@ test("parsearVistaAsistencia: sesiones abiertas, estadísticas y descripción", 
   assert.deepEqual(parsearVistaAsistencia(vistaHtml({ abierta: false })).sesiones, []);
 });
 
-test("parsearFormularioAsistencia: estados y contraseña", () => {
+test("parsearFormularioAsistencia: Status und Kennwort", () => {
   const f = parsearFormularioAsistencia(formHtml);
   assert.deepEqual(f.estados, [{ id: 2241, nombre: "Presente" }, { id: 2244, nombre: "Falta Justificada" }]);
   assert.equal(f.requiereClave, false);
   assert.equal(parsearFormularioAsistencia(formHtml.replace("</ion-radio-group>", '</ion-radio-group><ion-input name="studentpass"></ion-input>')).requiereClave, true);
 });
 
-test("evaluarAsistencia: faltas permitidas frente al 80 %", () => {
+test("evaluarAsistencia: erlaubte Fehlzeiten gegenüber 80 %", () => {
   const s = parsearVistaAsistencia(vistaHtml()).stats;
   assert.deepEqual(evaluarAsistencia(s, 80), { registradas: 10, total: 15, restantes: 5, actual: 100, maxPct: 100, faltasPermitidas: 3, estado: "ok" });
   // 81,8 %: 11 de 17, máximo 15/17 sesiones → solo 1 falta más
@@ -49,11 +49,11 @@ test("evaluarAsistencia: faltas permitidas frente al 80 %", () => {
   assert.equal(evaluarAsistencia({ sessionscompleted: "8", pointssessionscompleted: "12 / 16", percentagesessionscompleted: "75,0%", sessionstotal: "10", maxpossiblepoints: "16 / 20", maxpossiblepercentage: "80,0%" }, 80).estado, "riesgo");
 });
 
-test("seguridad: tool_mobile_get_content solo para asistencia, y marcar exige modo escritura", () => {
+test("Sicherheit: tool_mobile_get_content nur für Anwesenheit, Erfassen verlangt den Schreibmodus", () => {
   const p = (component, method, args = {}) => ({ component, method, args: Object.entries(args).map(([name, value]) => ({ name, value })) });
   assert.equal(motivoFuncionNoPermitida("tool_mobile_get_content", { params: p("mod_attendance", "mobile_view_activity", { cmid: 1 }) }), null);
   assert.equal(motivoFuncionNoPermitida("tool_mobile_get_content", { params: p("mod_attendance", "mobile_user_form", { sessid: 1 }) }), null);
-  assert.match(motivoFuncionNoPermitida("tool_mobile_get_content", { params: p("mod_attendance", "mobile_view_activity", { status: 2 }) }), /modo escritura/);
+  assert.match(motivoFuncionNoPermitida("tool_mobile_get_content", { params: p("mod_attendance", "mobile_view_activity", { status: 2 }) }), /Schreibmodus/);
   assert.equal(motivoFuncionNoPermitida("tool_mobile_get_content", { escritura: true, params: p("mod_attendance", "mobile_view_activity", { status: 2 }) }), null);
   assert.ok(motivoFuncionNoPermitida("tool_mobile_get_content", { escritura: true, params: p("mod_attendance", "mobile_user_form", { status: 2 }) }));
   assert.ok(motivoFuncionNoPermitida("tool_mobile_get_content", { escritura: true, params: p("mod_quiz", "mobile_course_view") }));
@@ -78,32 +78,32 @@ function moodleAsistencia({ registrar = true, abierta = true } = {}) {
 
 const acc = { tipo: "asistencia", cmid: 10661, courseid: 185, sessid: 15546, statusid: 2241, estado: "Presente", nombre: "Lógica · Segundo Parcial" };
 
-test("ejecutarAsistencia marca y verifica que subió el conteo", async () => {
+test("ejecutarAsistencia erfasst und prüft, dass der Zähler steigt", async () => {
   const llamadas = moodleAsistencia();
   const r = await ejecutarAsistencia(new Moodle({ url: "https://m.test", token: "t", escritura: true }), acc);
-  assert.match(r.texto, /✔ Asistencia registrada: Presente/);
+  assert.match(r.texto, /✔ Anwesenheit erfasst: Presente/);
   const marcado = llamadas.find((l) => l.args.status);
   assert.deepEqual(marcado.args, { cmid: "10661", courseid: "185", sessid: "15546", status: "2241" });
 });
 
-test("ejecutarAsistencia cancela si la sesión ya cerró, sin intentar marcar", async () => {
+test("ejecutarAsistencia bricht ab, wenn der Termin schon geschlossen ist, ohne zu erfassen", async () => {
   const llamadas = moodleAsistencia({ abierta: false });
-  await assert.rejects(ejecutarAsistencia(new Moodle({ url: "https://m.test", token: "t", escritura: true }), acc), /ya no está abierta/);
+  await assert.rejects(ejecutarAsistencia(new Moodle({ url: "https://m.test", token: "t", escritura: true }), acc), /nicht mehr zum Erfassen offen/);
   assert.ok(!llamadas.some((l) => l.args.status));
 });
 
-test("ejecutarAsistencia avisa si Moodle no la registró", async () => {
+test("ejecutarAsistencia meldet, wenn Moodle nichts erfasst hat", async () => {
   moodleAsistencia({ registrar: false });
-  await assert.rejects(ejecutarAsistencia(new Moodle({ url: "https://m.test", token: "t", escritura: true }), acc), /no registró/);
+  await assert.rejects(ejecutarAsistencia(new Moodle({ url: "https://m.test", token: "t", escritura: true }), acc), /nicht erfasst/);
 });
 
-test("sin modo escritura, el cliente nunca envía el marcado", async () => {
+test("ohne Schreibmodus sendet der Client nie eine Erfassung", async () => {
   const llamadas = moodleAsistencia();
-  await assert.rejects(ejecutarAsistencia(new Moodle({ url: "https://m.test", token: "t" }), acc), /modo escritura/);
+  await assert.rejects(ejecutarAsistencia(new Moodle({ url: "https://m.test", token: "t" }), acc), /Schreibmodus/);
   assert.ok(!llamadas.some((l) => l.args.status));
 });
 
-test("clasesPorEmpezar: solo clases con asistencia dentro de la ventana", () => {
+test("clasesPorEmpezar: nur Termine mit Anwesenheit im Zeitfenster", () => {
   const ahora = 1000;
   const ev = [
     { eventtype: "attendance", timestart: 1000 + 30 * 60 },
@@ -114,7 +114,7 @@ test("clasesPorEmpezar: solo clases con asistencia dentro de la ventana", () => 
   assert.equal(clasesPorEmpezar(ev, { ahora, intervaloMin: 60 }).length, 1);
 });
 
-test("asistencia mínima: 70 % por defecto y configurable con MOODLE_ASISTENCIA_MINIMA", async () => {
+test("Mindestanwesenheit: standardmäßig 70 % und einstellbar mit MOODLE_ASISTENCIA_MINIMA", async () => {
   const { asistenciaMinima } = await import("../src/asistencia.js");
   const antes = process.env.MOODLE_ASISTENCIA_MINIMA;
   try {
@@ -133,7 +133,7 @@ test("asistencia mínima: 70 % por defecto y configurable con MOODLE_ASISTENCIA_
   }
 });
 
-test("total de asistencia: promedio de los parciales, una sola asistencia y sin mínimo", async () => {
+test("Gesamtanwesenheit: Mittelwert der Teile, nur eine Anwesenheit und ohne Minimum", async () => {
   const { totalAsistencia, asistenciaMinima } = await import("../src/asistencia.js");
   const dos = [{ porcentaje: 95, maximo: 95 }, { porcentaje: 60, maximo: 80 }];
   assert.deepEqual(totalAsistencia(dos, 70), { porcentaje: 77.5, maximo: 87.5, partes: 2, estado: "pasa" });

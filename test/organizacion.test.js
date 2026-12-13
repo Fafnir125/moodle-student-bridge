@@ -3,20 +3,20 @@ import assert from "node:assert/strict";
 import { categoriaEvento, enParalelo, generarIcs, nombreMateria } from "../src/organizacion.js";
 import { motivoFuncionNoPermitida } from "../src/seguridad.js";
 
-test("nombreMateria limpia prefijos y paralelos", () => {
+test("nombreMateria entfernt Präfixe und Gruppenbuchstaben", () => {
   assert.equal(nombreMateria({ fullname: "(SOF) FISICA - A" }), "FISICA");
   assert.equal(nombreMateria({ fullname: "Cálculo I" }), "Cálculo I");
   assert.equal(nombreMateria({ fullname: "", shortname: "fis101" }), "fis101");
 });
 
-test("categoriaEvento distingue entregas, exámenes y clases", () => {
+test("categoriaEvento unterscheidet Abgaben, Prüfungen und Unterricht", () => {
   assert.equal(categoriaEvento({ eventtype: "due", modulename: "assign" }), "entregas");
   assert.equal(categoriaEvento({ eventtype: "close", modulename: "quiz" }), "examenes");
   assert.equal(categoriaEvento({ eventtype: "attendance", modulename: "attendance" }), "clases");
   assert.equal(categoriaEvento({ eventtype: "site" }), "otros");
 });
 
-test("generarIcs: RFC 5545 con escapes, UTC, avisos y líneas plegadas", () => {
+test("generarIcs: RFC 5545 mit Escapes, UTC, Erinnerungen und umbrochenen Zeilen", () => {
   const ics = generarIcs(
     [
       { id: 1, name: "Guía 6, parte A; final", eventtype: "due", modulename: "assign", courseid: 7, timestart: Date.UTC(2026, 10, 22, 4, 59) / 1000, timeduration: 0, description: "<p>Línea 1</p><p>" + "á".repeat(80) + "</p>" },
@@ -36,7 +36,7 @@ test("generarIcs: RFC 5545 con escapes, UTC, avisos y líneas plegadas", () => {
   assert.ok(!/�/.test(ics), "no parte caracteres UTF-8 al plegar");
 });
 
-test("enParalelo respeta el límite de concurrencia y el orden", async () => {
+test("enParalelo hält die Parallelitätsgrenze und die Reihenfolge ein", async () => {
   let activos = 0;
   let maximo = 0;
   const r = await enParalelo([5, 1, 4, 2, 3, 6, 7], 3, async (x) => {
@@ -50,7 +50,7 @@ test("enParalelo respeta el límite de concurrencia y el orden", async () => {
   assert.ok(maximo <= 3);
 });
 
-test("las funciones de la fase 3 son de solo lectura", () => {
+test("die Funktionen der Phase 3 lesen nur", () => {
   for (const f of ["core_calendar_get_calendar_events", "core_calendar_get_calendar_export_token", "gradereport_overview_get_course_grades", "core_message_get_conversation_messages"])
     assert.equal(motivoFuncionNoPermitida(f), null, f);
   assert.ok(motivoFuncionNoPermitida("core_message_mark_all_conversation_messages_as_read", { escritura: true }), "marcar como leído no está permitido");

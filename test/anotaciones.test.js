@@ -14,7 +14,7 @@ function herramientasDelCodigo() {
   return nombres;
 }
 
-test("cada herramienta tiene título y readOnlyHint o destructiveHint", () => {
+test("jedes Werkzeug hat einen Titel und readOnlyHint oder destructiveHint", () => {
   const nombres = herramientasDelCodigo();
   assert.ok(nombres.size >= 40, `se esperaban unas 45 herramientas, hay ${nombres.size}`);
   for (const n of nombres) {
@@ -27,12 +27,12 @@ test("cada herramienta tiene título y readOnlyHint o destructiveHint", () => {
   for (const n of Object.keys(ANOTACIONES)) assert.ok(nombres.has(n), `anotación sobrante: ${n}`);
 });
 
-test("las preparar_* son de solo lectura y confirmar es destructiva", () => {
+test("die preparar_* lesen nur und confirmar ist destruktiv", () => {
   for (const [n, a] of Object.entries(ANOTACIONES)) if (n.startsWith("preparar_")) assert.equal(a.readOnlyHint, true, n);
   assert.equal(ANOTACIONES.confirmar.destructiveHint, true);
 });
 
-test("el plugin de Claude usa la misma versión que el paquete", () => {
+test("das Claude-Plugin nutzt dieselbe Version wie das Paket", () => {
   const leer = (r) => JSON.parse(readFileSync(new URL(`../${r}`, import.meta.url), "utf8"));
   const { version } = leer("package.json");
   assert.equal(leer("plugin/.claude-plugin/plugin.json").version, version);

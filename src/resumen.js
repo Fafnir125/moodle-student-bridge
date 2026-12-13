@@ -1,30 +1,30 @@
-// Formateo compartido entre el servidor MCP (resumen_semanal) y los recordatorios push.
+// Gemeinsame Formatierung für den MCP-Server (resumen_semanal) und die Push-Erinnerungen.
 
 import { extracto, fecha, faltan, htmlATexto } from "./moodle.js";
 
-/** "Sellos 2 is due" / "Vencimiento de Guía APE 6" → "Sellos 2" / "Guía APE 6" */
+/** „Protokoll 2 ist fällig.“ / „Sellos 2 is due“ / „Vencimiento de Guía APE 6“ → „Protokoll 2“ / „Sellos 2“ / „Guía APE 6“ */
 export function nombreEvento(e) {
   return e.name
-    .replace(/\s+(is due|se debe entregar|vence|closes|cierra|opens|abre)$/i, "")
+    .replace(/\s+(is due(?: to be graded)?|ist (?:zur Bewertung )?fällig|endet|beginnt|öffnet|schließt|se debe entregar|vence|closes|cierra|opens|abre)\.?$/i, "")
     .replace(/^(Vencimiento de|Cierre de|Apertura de|Due:?)\s+/i, "")
     .trim();
 }
 
-/** Enlace a la tarea en modo entrega (el estudiante sube el archivo en Moodle), o null si no es una tarea. */
+/** Link zur Aufgabe im Abgabemodus (die Datei wird in Moodle hochgeladen) oder null, wenn es keine Aufgabe ist. */
 export function enlaceEntregaEvento(e) {
   if (e.modulename !== "assign" || !/\/mod\/assign\/view\.php\?id=\d+/.test(e.url ?? "") || /action=/.test(e.url)) return null;
   return `${e.url}&action=editsubmission`;
 }
 
 export function formatearEvento(e) {
-  const accion = e.action?.actionable ? ` · pendiente: ${e.action.name}` : "";
+  const accion = e.action?.actionable ? ` · offen: ${e.action.name}` : "";
   const entregar = e.action?.actionable ? enlaceEntregaEvento(e) : null;
-  return `- ${nombreEvento(e)}\n  Curso: ${e.course?.fullname ?? "?"} · Tipo: ${e.modulename ?? e.eventtype}\n  Vence: ${fecha(e.timesort)} (${faltan(e.timesort)})${accion}\n  ${e.url}${
-    entregar ? `\n  📤 Entregar en Moodle: ${entregar}` : ""
+  return `- ${nombreEvento(e)}\n  Kurs: ${e.course?.fullname ?? "?"} · Typ: ${e.modulename ?? e.eventtype}\n  Fällig: ${fecha(e.timesort)} (${faltan(e.timesort)})${accion}\n  ${e.url}${
+    entregar ? `\n  📤 In Moodle abgeben: ${entregar}` : ""
   }`;
 }
 
-/** Datos de un evento para el widget de vencimientos. */
+/** Daten eines Termins für das Fristen-Widget. */
 export function datosEvento(e) {
   const pend = pendiente(e);
   return {
@@ -38,12 +38,12 @@ export function datosEvento(e) {
     entregar: pend ? enlaceEntregaEvento(e) : null,
   };
 }
-const TIPOS = { assign: "Tarea", quiz: "Cuestionario", forum: "Foro", workshop: "Taller", lesson: "Lección", choice: "Consulta", attendance: "Asistencia" };
+const TIPOS = { assign: "Aufgabe", quiz: "Test", forum: "Forum", workshop: "Workshop", lesson: "Lektion", choice: "Abstimmung", attendance: "Anwesenheit" };
 
-/** Un evento sigue "pendiente" si Moodle ofrece una acción (Agregar entrega, Intentar cuestionario…). */
+/** Ein Termin gilt als offen, wenn Moodle eine Aktion anbietet (Abgabe hinzufügen, Test versuchen …). */
 export const pendiente = (e) => e.action?.actionable !== false && !!e.action;
 
-/** Texto con lo importante de los próximos `dias`. Cada sección falla de forma independiente. */
+/** Text mit dem Wichtigsten der nächsten `dias` Tage. Jeder Abschnitt scheitert für sich allein. */
 export async function resumen(m, { dias = 7, conDatos = false } = {}) {
   const ahora = Math.floor(Date.now() / 1000);
   const seguro = (p) => p.catch((e) => ({ error: e.message }));
@@ -54,11 +54,11 @@ export async function resumen(m, { dias = 7, conDatos = false } = {}) {
     seguro(m.foros().then((fs) => m.discusiones(fs.filter((f) => f.type === "news"), { desde: ahora - 7 * 86400, porForo: 5 }))),
   ]);
 
-  const s = [`# Resumen Moodle · ${fecha(ahora)}`];
+  const s = [`# Moodle-Übersicht · ${fecha(ahora)}`];
   const datos = { fecha: ahora, dias, porEntregar: [], vencidas: [], anuncios: [], notificaciones: null, errores: {} };
 
   if (eventos.error) {
-    s.push("", `## Entregas\n(error: ${eventos.error})`);
+    s.push("", `## Abgaben\n(Fehler: ${eventos.error})`);
     datos.errores.entregas = eventos.error;
   } else {
     const vencidas = eventos.filter((e) => e.timesort < ahora && pendiente(e));
@@ -67,14 +67,14 @@ export async function resumen(m, { dias = 7, conDatos = false } = {}) {
     const hechas = proximas.filter((e) => !pendiente(e));
     datos.porEntregar = porHacer.map(datosEvento);
     datos.vencidas = vencidas.map(datosEvento);
-    s.push("", `## Por entregar (próximos ${dias} días): ${porHacer.length}`);
-    s.push(porHacer.length ? porHacer.map(formatearEvento).join("\n") : "Nada pendiente. 🎉");
-    if (vencidas.length) s.push("", `## ⚠ Vencidas sin entregar (últimos 3 días): ${vencidas.length}`, vencidas.map(formatearEvento).join("\n"));
-    if (hechas.length) s.push("", `## Con fecha próxima pero sin acción pendiente`, hechas.map((e) => `- ${nombreEvento(e)} (${faltan(e.timesort)})`).join("\n"));
+    s.push("", `## Abzugeben (nächste ${dias} Tage): ${porHacer.length}`);
+    s.push(porHacer.length ? porHacer.map(formatearEvento).join("\n") : "Nichts offen. 🎉");
+    if (vencidas.length) s.push("", `## ⚠ Überfällig, nicht abgegeben (letzte 3 Tage): ${vencidas.length}`, vencidas.map(formatearEvento).join("\n"));
+    if (hechas.length) s.push("", `## Mit naher Frist, aber ohne offene Aktion`, hechas.map((e) => `- ${nombreEvento(e)} (${faltan(e.timesort)})`).join("\n"));
   }
 
   if (anuncios.error) {
-    s.push("", `## Anuncios\n(error: ${anuncios.error})`);
+    s.push("", `## Ankündigungen\n(Fehler: ${anuncios.error})`);
     datos.errores.anuncios = anuncios.error;
   } else if (anuncios.length) {
     datos.anuncios = anuncios.map((d) => ({
@@ -84,23 +84,23 @@ export async function resumen(m, { dias = 7, conDatos = false } = {}) {
       extracto: extracto(d.message, 250),
       url: `${m.url}/mod/forum/discuss.php?d=${d.discussion}`,
     }));
-    s.push("", `## Anuncios de profesores (últimos 7 días): ${anuncios.length}`);
+    s.push("", `## Ankündigungen der Lehrenden (letzte 7 Tage): ${anuncios.length}`);
     s.push(
       anuncios
-        .map((d) => `- [discusión ${d.discussion}] ${d.name} — ${d.curso} (${fecha(d.created)})\n  ${extracto(d.message, 250)}`)
+        .map((d) => `- [Diskussion ${d.discussion}] ${d.name} — ${d.curso} (${fecha(d.created)})\n  ${extracto(d.message, 250)}`)
         .join("\n"),
     );
   }
 
   if (notifs.error) {
-    s.push("", `## Notificaciones\n(error: ${notifs.error})`);
+    s.push("", `## Benachrichtigungen\n(Fehler: ${notifs.error})`);
     datos.errores.notificaciones = notifs.error;
   } else {
-    const noLeidas = notifs.notifications.filter((n) => !n.read && !/inicio de sesi[oó]n|new sign-?in/i.test(n.subject));
+    const noLeidas = notifs.notifications.filter((n) => !n.read && !/inicio de sesi[oó]n|new sign-?in|neue anmeldung/i.test(n.subject));
     datos.notificaciones = { sinLeer: notifs.unreadcount, lista: noLeidas.slice(0, 10).map((n) => ({ asunto: n.subject, fecha: n.timecreated, url: n.contexturl || null })) };
-    s.push("", `## Notificaciones sin leer: ${notifs.unreadcount}`);
+    s.push("", `## Ungelesene Benachrichtigungen: ${notifs.unreadcount}`);
     if (noLeidas.length) s.push(noLeidas.slice(0, 10).map((n) => `- ${n.subject} (${fecha(n.timecreated)})`).join("\n"));
-    if (noLeidas.length > 10) s.push(`… y ${noLeidas.length - 10} más (usa notificaciones).`);
+    if (noLeidas.length > 10) s.push(`… und ${noLeidas.length - 10} weitere (nutze notificaciones).`);
   }
 
   return conDatos ? { texto: s.join("\n"), datos } : s.join("\n");

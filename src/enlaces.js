@@ -1,9 +1,9 @@
-// Enlaces temporales del modo remoto: descargas (archivo, ZIP, .ics) y la página "Conectar Moodle".
+// Temporäre Links im Remote-Modus: Downloads (Datei, ZIP, .ics) und die Seite „Moodle verbinden“.
 //
-// - Cada enlace tiene un identificador aleatorio de 144 bits (imposible de adivinar), caduca y tiene
-//   un número máximo de usos. El token de Moodle NUNCA aparece en el enlace: el servidor descarga de
-//   Moodle y entrega el archivo.
-// - Las entregas NO pasan por aquí: el estudiante sube su archivo en la propia página de Moodle.
+// - Jeder Link hat eine zufällige Kennung mit 144 Bit (nicht zu erraten), läuft ab und lässt sich nur
+//   begrenzt oft nutzen. Das Moodle-Token steht NIE im Link: Der Server lädt die Datei aus Moodle
+//   und reicht sie weiter.
+// - Abgaben laufen NICHT hierüber: Studierende laden ihre Datei direkt auf der Moodle-Seite hoch.
 
 import { randomBytes } from "node:crypto";
 import { MoodleError } from "./moodle.js";
@@ -14,8 +14,8 @@ const MAX_ENLACES = 500;
 export const nuevoId = () => randomBytes(18).toString("base64url");
 
 /**
- * Dirección pública del servidor. MOODLE_REMOTO_URL_PUBLICA tiene prioridad; si no está, se detecta
- * en plataformas conocidas (Render, Railway, Fly.io) para no tener que configurarla a mano.
+ * Öffentliche Adresse des Servers. MOODLE_REMOTO_URL_PUBLICA hat Vorrang; fehlt sie, wird sie auf
+ * bekannten Plattformen (Render, Railway, Fly.io) erkannt und muss nicht von Hand gesetzt werden.
  */
 export function urlPublica(env = process.env) {
   const candidata =
@@ -36,7 +36,7 @@ export class Enlaces {
   baseUrl() {
     const b = urlPublica();
     if (!/^https?:\/\/[^/]+/.test(b))
-      throw new MoodleError("Falta MOODLE_REMOTO_URL_PUBLICA (la dirección https de tu servidor, p. ej. https://mi-moodle.onrender.com) para crear enlaces.", "config");
+      throw new MoodleError("Es fehlt MOODLE_REMOTO_URL_PUBLICA (die https-Adresse deines Servers, z. B. https://mein-moodle.onrender.com), um Links zu erzeugen.", "config");
     return b;
   }
 
@@ -47,22 +47,22 @@ export class Enlaces {
 
   _guardar(entrada) {
     this.limpiar();
-    if (this.mapa.size >= MAX_ENLACES) throw new MoodleError("Hay demasiados enlaces activos; espera unos minutos.", "limite");
+    if (this.mapa.size >= MAX_ENLACES) throw new MoodleError("Es sind zu viele Links aktiv; warte ein paar Minuten.", "limite");
     const id = nuevoId();
     this.mapa.set(id, entrada);
     return id;
   }
 
   /**
-   * Enlace de descarga. `generar` se ejecuta al abrirlo y devuelve { nombre, tipo, datos }.
-   * Por defecto de un solo uso.
+   * Download-Link. `generar` läuft beim Öffnen und liefert { nombre, tipo, datos }.
+   * Standardmäßig nur einmal nutzbar.
    */
   descarga(generar, { nombre, usos = 1, ttl = DESCARGA_TTL_MS } = {}) {
     const id = this._guardar({ clase: "descarga", generar, nombre, usos, expira: this.ahora() + ttl });
     return { id, url: `${this.baseUrl()}/d/${id}`, expira: this.ahora() + ttl };
   }
 
-  /** Toma un enlace de descarga (consume un uso). */
+  /** Löst einen Download-Link ein (verbraucht eine Nutzung). */
   tomarDescarga(id) {
     this.limpiar();
     const e = this.mapa.get(id);
@@ -71,7 +71,7 @@ export class Enlaces {
     return e;
   }
 
-  /** Enlace de un solo uso a la página "Conectar Moodle" (renovar el token). */
+  /** Einmal-Link zur Seite „Moodle verbinden“ (Token erneuern). */
   conectar(datos, { ttl = DESCARGA_TTL_MS } = {}) {
     const id = this._guardar({ clase: "conectar", ...datos, usos: 1, expira: this.ahora() + ttl });
     return { id, url: `${this.baseUrl()}/conectar/${id}`, expira: this.ahora() + ttl };
@@ -88,10 +88,10 @@ export class Enlaces {
   }
 }
 
-/** Almacén compartido por todas las sesiones del servidor remoto. */
+/** Gemeinsamer Speicher für alle Sitzungen des Remote-Servers. */
 export const enlaces = new Enlaces();
 
-/** Content-Disposition seguro para cualquier nombre (RFC 6266 / 5987). */
+/** Sicheres Content-Disposition für jeden Dateinamen (RFC 6266 / 5987). */
 export function disposicion(nombre = "archivo") {
   const ascii = nombre.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(nombre)}`;

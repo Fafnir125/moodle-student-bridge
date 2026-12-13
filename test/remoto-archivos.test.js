@@ -93,7 +93,7 @@ async function arrancarRemoto(moodleUrl) {
     const t = setTimeout(() => mal(new Error(log)), 15_000);
     srv.stderr.on("data", (d) => {
       log += d;
-      if (log.includes("escuchando")) {
+      if (log.includes("lauscht auf")) {
         clearTimeout(t);
         ok();
       }
@@ -107,13 +107,13 @@ async function arrancarRemoto(moodleUrl) {
 const texto = (r) => r.content.map((x) => x.text).join("\n");
 const enlace = (t, re) => t.match(re)?.[1];
 
-test("remoto con archivos: descargar por enlace y entregar con el enlace de Moodle", async () => {
+test("Remote mit Dateien: über Link herunterladen und mit dem Moodle-Link abgeben", async () => {
   const moodle = await moodleFalso();
   const { srv, c, base } = await arrancarRemoto(moodle.url);
   try {
     // 1. Descargar materiales → ZIP y archivo suelto, enlaces de un solo uso sin token
     const d = texto(await c.callTool({ name: "descargar_materiales", arguments: { curso: "fisica" } }));
-    const zipUrl = enlace(d, /\[Descargar todo en un ZIP\]\(([^)]+)\)/);
+    const zipUrl = enlace(d, /\[Alles als ZIP herunterladen\]\(([^)]+)\)/);
     const pdfUrl = enlace(d, /\[apuntes\.pdf\]\(([^)]+)\)/);
     assert.ok(zipUrl && pdfUrl, d);
     assert.ok(!d.includes(TOKEN) && !zipUrl.includes("token"), "el token no aparece en los enlaces");
@@ -129,7 +129,7 @@ test("remoto con archivos: descargar por enlace y entregar con el enlace de Mood
     // 2. Entregar: el estudiante sube el archivo en la propia página de Moodle (modo entrega)
     const entregar = "/mod/assign/view.php?id=700&action=editsubmission";
     const v = texto(await c.callTool({ name: "ver_tarea", arguments: { tarea: "informe" } }));
-    assert.ok(v.includes(`📤 Entregar o editar en Moodle (sube ahí tu archivo): ${moodle.url}${entregar}`), v);
+    assert.ok(v.includes(`📤 In Moodle abgeben oder bearbeiten (lade dort deine Datei hoch): ${moodle.url}${entregar}`), v);
     const l = texto(await c.callTool({ name: "listar_tareas", arguments: {} }));
     assert.ok(l.includes(`${moodle.url}${entregar}`), l);
     assert.ok(!l.includes(TOKEN), "el enlace de entrega no lleva el token");
@@ -150,7 +150,7 @@ test("remoto con archivos: descargar por enlace y entregar con el enlace de Mood
   }
 });
 
-test("compatibilidad: se ocultan las herramientas que el Moodle no admite y estado_conexion lo explica", async () => {
+test("Kompatibilität: nicht unterstützte Werkzeuge werden ausgeblendet, und estado_conexion erklärt es", async () => {
   // Este Moodle no tiene el informe de calificaciones ni la mensajería habilitados para la app.
   const funciones = ["core_webservice_get_site_info", "core_enrol_get_users_courses", "core_course_get_contents", "mod_assign_get_assignments", "mod_assign_get_submission_status", "core_calendar_get_action_events_by_timesort", "mod_assign_save_submission"];
   const moodle = await moodleFalso({ funciones });
@@ -166,8 +166,8 @@ test("compatibilidad: se ocultan las herramientas que el Moodle no admite y esta
     assert.ok(!nombres.includes("calificaciones") && !nombres.includes("mensajes") && !nombres.includes("preparar_mensaje"), nombres.join(", "));
     assert.ok(nombres.includes("listar_tareas") && nombres.includes("preparar_entrega") && nombres.includes("estado_conexion"));
     const e = texto(await c.callTool({ name: "estado_conexion", arguments: {} }));
-    assert.match(e, /## Herramientas ocultas en este Moodle/);
-    assert.match(e, /- calificaciones · falta gradereport_user_get_grade_items/);
+    assert.match(e, /## In diesem Moodle ausgeblendete Werkzeuge/);
+    assert.match(e, /- calificaciones · es fehlt gradereport_user_get_grade_items/);
   } finally {
     await c.close().catch(() => {});
     srv.kill();
@@ -175,7 +175,7 @@ test("compatibilidad: se ocultan las herramientas que el Moodle no admite y esta
   }
 });
 
-test("widgets: vencimientos y notas traen widget, datos para él y el texto de siempre", async () => {
+test("Widgets: Fristen und Noten liefern Widget, Daten dafür und den üblichen Text", async () => {
   const moodle = await moodleFalso();
   const { srv, c } = await arrancarRemoto(moodle.url);
   try {
@@ -200,12 +200,12 @@ test("widgets: vencimientos y notas traen widget, datos para él y el texto de s
     }
 
     const v = await c.callTool({ name: "proximos_vencimientos", arguments: { dias: 7 } });
-    assert.ok(texto(v).includes("📤 Entregar en Moodle"), "el texto de respaldo no cambia");
+    assert.ok(texto(v).includes("📤 In Moodle abgeben"), "el texto de respaldo no cambia");
     const [tarea, quiz] = v.structuredContent.eventos;
     assert.equal(tarea.nombre, "Informe final");
-    assert.equal(tarea.tipo, "Tarea");
+    assert.equal(tarea.tipo, "Aufgabe");
     assert.equal(tarea.entregar, `${moodle.url}/mod/assign/view.php?id=700&action=editsubmission`);
-    assert.equal(quiz.tipo, "Cuestionario");
+    assert.equal(quiz.tipo, "Test");
     assert.equal(quiz.entregar, null, "los cuestionarios no tienen botón de entrega");
 
     const n = await c.callTool({ name: "resumen_notas", arguments: {} });

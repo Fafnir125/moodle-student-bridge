@@ -1,6 +1,6 @@
-// Compatibilidad con Node 20: PDF.js (dentro de unpdf) usa el global `Iterator` y sus métodos
-// (filter, find, some...), que llegaron en Node 22. Sin esto, leer un PDF falla en Node 20 con
-// "ReferenceError: Iterator is not defined". En Node 22+ no hace nada.
+// Kompatibilität mit Node 20: PDF.js (in unpdf) nutzt das globale `Iterator` und seine Methoden
+// (filter, find, some ...), die erst mit Node 22 kamen. Ohne dies scheitert das Lesen von PDFs in Node 20 mit
+// „ReferenceError: Iterator is not defined“. Ab Node 22 passiert hier nichts.
 
 const ProtoIterador = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
 

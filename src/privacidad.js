@@ -1,21 +1,21 @@
-// Modo anónimo (MOODLE_ANONIMO=1): los compañeros aparecen ante la IA como alias estables
-// ("Estudiante-7KQ2"). Se reemplazan sus nombres (en varias formas) y correos en TODO texto que
-// devuelvan las herramientas, incluidos foros y mensajes. Profesores y el propio usuario no cambian.
+// Anonymer Modus (MOODLE_ANONIMO=1): Mitstudierende erscheinen gegenüber der KI als feste Aliase
+// („Studi-7KQ2“). Ihre Namen (in mehreren Formen) und E-Mail-Adressen werden in JEDEM Text ersetzt, den
+// die Werkzeuge liefern, auch in Foren und Mitteilungen. Lehrende und das eigene Konto bleiben unverändert.
 
 import { createHash } from "node:crypto";
 import { esProfesor } from "./moodle.js";
 
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** Alias estable para un usuario: no revela el nombre y no se puede revertir sin la semilla. */
+/** Fester Alias für ein Konto: verrät den Namen nicht und lässt sich ohne den Startwert nicht zurückrechnen. */
 export function aliasDe(userid, semilla) {
   const h = createHash("sha256").update(`${semilla}:${userid}`).digest();
-  return `Estudiante-${Array.from(h.subarray(0, 4), (b) => ALFABETO[b % ALFABETO.length]).join("")}`;
+  return `Studi-${Array.from(h.subarray(0, 4), (b) => ALFABETO[b % ALFABETO.length]).join("")}`;
 }
 
 const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Formas en que suele aparecer un nombre: completo, nombre + apellido, apellido + nombre, correo. */
+/** Übliche Schreibweisen eines Namens: vollständig, Vorname + Nachname, Nachname + Vorname, E-Mail. */
 export function variantesNombre(u) {
   const v = new Set();
   const limpio = (s) => (s ?? "").replace(/\s+/g, " ").trim();
@@ -29,7 +29,7 @@ export function variantesNombre(u) {
     v.add(`${apellidos[0]} ${nombres[0]}`);
   }
   if (u.email) v.add(u.email);
-  return [...v].filter((x) => x.split(" ").length >= 2 || x.includes("@")); // nunca una sola palabra suelta
+  return [...v].filter((x) => x.split(" ").length >= 2 || x.includes("@")); // nie ein einzelnes Wort allein
 }
 
 export class Anonimizador {
@@ -41,7 +41,7 @@ export class Anonimizador {
     this.listoHasta = 0;
   }
 
-  /** Carga los compañeros de todos los cursos (cacheado 30 min). */
+  /** Lädt die Mitstudierenden aller Kurse (30 min zwischengespeichert). */
   async preparar(m) {
     if (!this.activo || Date.now() < this.listoHasta) return;
     const { userid } = await m.sitio();
@@ -55,7 +55,7 @@ export class Anonimizador {
     this.listoHasta = Date.now() + 30 * 60_000;
   }
 
-  /** Construye las reglas de reemplazo (separado de preparar para poder probarlo sin red). */
+  /** Baut die Ersetzungsregeln (getrennt von preparar, um es ohne Netz testen zu können). */
   cargar(usuarios) {
     this.porAlias.clear();
     const pares = [];
@@ -64,7 +64,7 @@ export class Anonimizador {
       this.porAlias.set(alias, { id: u.id, fullname: u.fullname });
       for (const variante of variantesNombre(u)) pares.push([variante, alias]);
     }
-    pares.sort((a, b) => b[0].length - a[0].length); // primero las formas más largas
+    pares.sort((a, b) => b[0].length - a[0].length); // zuerst die längsten Formen
     this.reglas = pares.map(([variante, alias]) => [new RegExp(`(?<![\\p{L}\\p{N}])${escapar(variante)}(?![\\p{L}\\p{N}])`, "giu"), alias]);
   }
 
@@ -75,10 +75,10 @@ export class Anonimizador {
     return t;
   }
 
-  /** "Estudiante-7KQ2" → { id, fullname } (para escribirle a alguien por su alias). */
+  /** „Studi-7KQ2“ → { id, fullname } (um jemandem unter dem Alias zu schreiben). */
   resolver(texto) {
     if (!this.activo) return null;
-    const m = String(texto).match(/Estudiante-([A-Z2-9]{4})/i);
-    return m ? this.porAlias.get(`Estudiante-${m[1].toUpperCase()}`) ?? null : null;
+    const m = String(texto).match(/(?:Studi|Estudiante)-([A-Z2-9]{4})/i);
+    return m ? this.porAlias.get(`Studi-${m[1].toUpperCase()}`) ?? null : null;
   }
 }

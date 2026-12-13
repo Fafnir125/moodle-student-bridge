@@ -1,82 +1,82 @@
-// Comandos rápidos (prompts MCP). En los clientes que los soportan aparecen como atajos, p. ej. /semana o /como-voy.
-// Cada prompt es una instrucción bien armada que combina varias herramientas.
+// Schnellbefehle (MCP-Prompts). Clients, die das unterstützen, zeigen sie als Kürzel, z. B. /semana oder /como-voy.
+// Jeder Prompt ist eine gut gebaute Anweisung, die mehrere Werkzeuge kombiniert.
 
 import { z } from "zod";
 
 const mensaje = (texto) => ({ messages: [{ role: "user", content: { type: "text", text: texto } }] });
 
 const INTEGRIDAD =
-  "Ayúdame a entender y organizarme; no redactes el trabajo por mí ni me des respuestas para copiar en una evaluación.";
+  "Hilf mir beim Verstehen und Organisieren; schreibe die Arbeit nicht für mich und gib mir keine Antworten, die ich in einer Prüfung abschreiben könnte.";
 
 export const PROMPTS = {
   semana: {
-    titulo: "Mi semana",
-    descripcion: "Plan de la semana: entregas, exámenes, clases y prioridades.",
+    titulo: "Meine Woche",
+    descripcion: "Wochenplan: Abgaben, Prüfungen, Termine und Prioritäten.",
     args: {},
     texto: () =>
       [
-        "Organiza mi semana con mi Moodle:",
-        "1. Usa `resumen_semanal` y `calendario` (7 días) para ver entregas, cuestionarios y clases.",
-        "2. Usa `trabajos_atrasados` por si hay algo vencido que aún pueda entregar.",
-        "3. Usa `asistencia` y avísame de las materias donde estoy cerca del 80 %.",
-        "Luego dame: (a) una lista priorizada por urgencia e importancia, (b) un plan día por día con bloques de trabajo realistas,",
-        "y (c) alertas (entregas grupales, tareas que no usan borrador, fechas de corte). Sé concreto y breve.",
+        "Organisiere meine Woche mit meinem Moodle:",
+        "1. Nutze `resumen_semanal` und `calendario` (7 Tage), um Abgaben, Tests und Termine zu sehen.",
+        "2. Nutze `trabajos_atrasados`, falls etwas überfällig ist, das ich noch abgeben kann.",
+        "3. Nutze `asistencia` und sag mir, in welchen Fächern ich nahe an der Mindestanwesenheit bin.",
+        "Gib mir dann: (a) eine nach Dringlichkeit und Wichtigkeit sortierte Liste, (b) einen Plan Tag für Tag mit realistischen Arbeitsblöcken",
+        "und (c) Warnungen (Gruppenabgaben, Aufgaben ohne Entwurf, letzte Abgabemöglichkeiten). Bleib konkret und kurz.",
       ].join("\n"),
   },
   "como-voy": {
-    titulo: "¿Cómo voy?",
-    descripcion: "Estado académico: notas de todas las materias, asistencia y trabajos atrasados.",
+    titulo: "Wie stehe ich?",
+    descripcion: "Stand im Studium: Noten aller Fächer, Anwesenheit und überfällige Arbeiten.",
     args: {},
     texto: () =>
       [
-        "Dime cómo voy este semestre:",
-        "1. `resumen_notas` para las notas de todas las materias.",
-        "2. `asistencia` para el porcentaje y las faltas que aún puedo tener.",
-        "3. `trabajos_atrasados` para lo que tengo pendiente o perdido.",
-        "Resume en una tabla por materia (nota, asistencia, pendientes) y señala las 2 o 3 materias que necesitan más atención, con una acción concreta para cada una.",
+        "Sag mir, wie ich in diesem Semester stehe:",
+        "1. `resumen_notas` für die Noten aller Fächer.",
+        "2. `asistencia` für den Prozentsatz und die Fehlzeiten, die ich mir noch leisten kann.",
+        "3. `trabajos_atrasados` für alles, was offen oder verpasst ist.",
+        "Fasse es in einer Tabelle pro Fach zusammen (Note, Anwesenheit, Offenes) und nenne die 2 oder 3 Fächer, die am meisten Aufmerksamkeit brauchen, mit je einem konkreten nächsten Schritt.",
       ].join("\n"),
   },
   "ponme-al-dia": {
-    titulo: "Ponme al día",
-    descripcion: "Qué cambió en Moodle en las últimas horas o días.",
-    args: { horas: z.string().optional().describe("Horas hacia atrás (por defecto 72)") },
+    titulo: "Bring mich auf Stand",
+    descripcion: "Was sich in Moodle in den letzten Stunden oder Tagen geändert hat.",
+    args: { horas: z.string().optional().describe("Stunden zurück (Standard 72)") },
     texto: ({ horas }) =>
       [
-        `Ponme al día de lo que pasó en Moodle en las últimas ${Number(horas) || 72} horas:`,
-        `1. \`novedades\` con horas=${Number(horas) || 72}.`,
-        "2. `anuncios` de los profesores y `notificaciones` sin leer.",
-        "3. `trabajos_atrasados` por si se me pasó algo.",
-        "Agrupa por materia, destaca lo que requiere acción y dime qué hacer primero. Si hay materiales nuevos importantes, ofréceme resumirlos.",
+        `Bring mich auf den Stand von Moodle aus den letzten ${Number(horas) || 72} Stunden:`,
+        `1. \`novedades\` mit horas=${Number(horas) || 72}.`,
+        "2. `anuncios` der Lehrenden und ungelesene `notificaciones`.",
+        "3. `trabajos_atrasados`, falls mir etwas durchgerutscht ist.",
+        "Gruppiere nach Fach, hebe hervor, wo ich etwas tun muss, und sag mir, was zuerst dran ist. Gibt es wichtige neue Materialien, biete mir eine Zusammenfassung an.",
       ].join("\n"),
   },
   "preparar-examen": {
-    titulo: "Preparar examen",
-    descripcion: "Guía de estudio y simulacro a partir de los materiales y tus intentos anteriores.",
-    args: { curso: z.string().describe("Materia"), tema: z.string().optional().describe("Tema o unidad (opcional)") },
+    titulo: "Prüfung vorbereiten",
+    descripcion: "Lernplan und Probeprüfung aus den Materialien und deinen bisherigen Versuchen.",
+    args: { curso: z.string().describe("Fach"), tema: z.string().optional().describe("Thema oder Einheit (optional)") },
     texto: ({ curso, tema }) =>
       [
-        `Ayúdame a preparar el examen de ${curso}${tema ? ` sobre "${tema}"` : ""}:`,
-        `1. \`cuestionarios\` del curso para ver fechas, tiempo límite e intentos.`,
-        "2. `revisar_intento` de los cuestionarios ya terminados para ver qué fallé.",
-        `3. ${tema ? `\`buscar\` "${tema}" con en_archivos=true` : "`ver_curso`"} y lee los materiales relevantes con \`leer_archivo\` o \`ver_actividad\`.`,
-        "4. Mira mis `calificaciones` en el curso.",
-        "Dame: un resumen de los temas clave con fórmulas o conceptos, mis puntos débiles según intentos anteriores, un plan de repaso por días hasta el examen",
-        "y un simulacro de 10 preguntas con las soluciones explicadas AL FINAL (no mezcladas).",
+        `Hilf mir, die Prüfung vorzubereiten in ${curso}${tema ? ` zum Thema „${tema}“` : ""}:`,
+        `1. \`cuestionarios\` des Kurses für Termine, Zeitbegrenzung und Versuche.`,
+        "2. `revisar_intento` für schon beendete Tests, um meine Fehler zu sehen.",
+        `3. ${tema ? `\`buscar\` „${tema}“ mit en_archivos=true` : "`ver_curso`"} und lies die passenden Materialien mit \`leer_archivo\` oder \`ver_actividad\`.`,
+        "4. Sieh dir meine `calificaciones` im Kurs an.",
+        "Gib mir: eine Zusammenfassung der Schlüsselthemen mit Formeln oder Begriffen, meine Schwachstellen laut früheren Versuchen, einen Wiederholungsplan nach Tagen bis zur Prüfung",
+        "und eine Probeprüfung mit 10 Fragen, deren Lösungen erklärt AM ENDE stehen (nicht dazwischen).",
         INTEGRIDAD,
       ].join("\n"),
   },
   "revisar-tarea": {
-    titulo: "Revisar tarea",
-    descripcion: "Compara tu trabajo con el enunciado y la rúbrica antes de entregar.",
-    args: { tarea: z.string().describe("Nombre o id de la tarea"), archivo: z.string().optional().describe("Ruta de tu archivo (opcional)") },
+    titulo: "Aufgabe prüfen",
+    descripcion: "Vergleicht deine Arbeit vor der Abgabe mit Aufgabenstellung und Bewertungsraster.",
+    args: { tarea: z.string().describe("Name oder ID der Aufgabe"), archivo: z.string().optional().describe("Pfad deiner Datei (optional)") },
     texto: ({ tarea, archivo }) =>
       [
-        `Revisa mi tarea "${tarea}" antes de entregarla:`,
-        "1. `ver_tarea` para el enunciado, la rúbrica, las reglas de entrega (tipos de archivo, cantidad, grupal, borradores) y el estado actual.",
-        "2. Lee los adjuntos del enunciado con `leer_archivo`.",
-        archivo ? `3. Lee mi archivo: ${archivo}` : "3. Pídeme el archivo o el texto de mi trabajo si lo necesitas.",
-        "Dame una lista de comprobación punto por punto de la rúbrica (✅ cumple / ⚠ incompleto / ❌ falta), qué puntos podría perder y cómo mejorarlo.",
-        "Comprueba también que el archivo cumpla el tipo y tamaño permitidos. No entregues nada: solo revisa.",
+        `Prüfe meine Aufgabe „${tarea}“ vor der Abgabe:`,
+        "1. `ver_tarea` für Aufgabenstellung, Bewertungsraster, Abgaberegeln (Dateitypen, Anzahl, Gruppe, Entwürfe) und den aktuellen Stand.",
+        "2. Lies die Anhänge der Aufgabenstellung mit `leer_archivo`.",
+        archivo ? `3. Lies meine Datei: ${archivo}` : "3. Bitte mich um die Datei oder den Text meiner Arbeit, falls du sie brauchst.",
+        "Gib mir eine Checkliste Punkt für Punkt nach dem Bewertungsraster (✅ erfüllt / ⚠ unvollständig / ❌ fehlt), welche Punkte ich verlieren könnte und wie ich es verbessere.",
+        "Prüfe auch, ob Typ und Größe der Datei erlaubt sind. Gib nichts ab: nur prüfen.",
         INTEGRIDAD,
       ].join("\n"),
   },

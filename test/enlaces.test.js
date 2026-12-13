@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Enlaces, disposicion } from "../src/enlaces.js";
 
-test("enlaces de descarga: id impredecible, un solo uso y caducan", () => {
+test("Download-Links: nicht erratbare ID, nur einmal nutzbar und mit Ablauf", () => {
   process.env.MOODLE_REMOTO_URL_PUBLICA = "https://mi.servidor/";
   let t = 0;
   const e = new Enlaces(() => t);
@@ -16,16 +16,16 @@ test("enlaces de descarga: id impredecible, un solo uso y caducan", () => {
   assert.equal(e.tomarDescarga(b.id), null, "caducado");
 });
 
-test("sin URL pública no se crean enlaces", () => {
+test("ohne öffentliche URL werden keine Links erzeugt", () => {
   delete process.env.MOODLE_REMOTO_URL_PUBLICA;
   assert.throws(() => new Enlaces().descarga(async () => ({})), /MOODLE_REMOTO_URL_PUBLICA/);
 });
 
-test("Content-Disposition seguro con tildes y comillas", () => {
+test("sicheres Content-Disposition mit Akzenten und Anführungszeichen", () => {
   assert.equal(disposicion('Física "final".pdf'), `attachment; filename="F_sica _final_.pdf"; filename*=UTF-8''F%C3%ADsica%20%22final%22.pdf`);
 });
 
-test("urlPublica: variable explícita primero, luego Render, Railway y Fly", async () => {
+test("urlPublica: zuerst die ausdrückliche Variable, dann Render, Railway und Fly", async () => {
   const { urlPublica } = await import("../src/enlaces.js");
   assert.equal(urlPublica({ MOODLE_REMOTO_URL_PUBLICA: "https://propio.dev/", RENDER_EXTERNAL_URL: "https://x.onrender.com" }), "https://propio.dev");
   assert.equal(urlPublica({ RENDER_EXTERNAL_URL: "https://msb.onrender.com" }), "https://msb.onrender.com");

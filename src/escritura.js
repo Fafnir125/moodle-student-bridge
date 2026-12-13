@@ -1,11 +1,11 @@
-// Acciones que MODIFICAN Moodle (entregas, mensajes, foros).
+// Aktionen, die Moodle VERÄNDERN (Abgaben, Mitteilungen, Foren).
 //
-// Seguridad:
-// - Solo se registran si MOODLE_ESCRITURA=1.
-// - Todo va en dos pasos: una herramienta preparar_* que SOLO LEE y comprueba, y que devuelve
-//   un resumen con un código; y `confirmar` con ese código, que vuelve a comprobar y ejecuta.
-// - Los códigos son de un solo uso y caducan a los 10 minutos.
-// - Cada acción ejecutada queda en un historial local (sin el token).
+// Sicherheit:
+// - Sie werden nur mit MOODLE_ESCRITURA=1 registriert.
+// - Alles läuft in zwei Schritten: ein preparar_*-Werkzeug, das NUR LIEST und prüft und eine
+//   Zusammenfassung mit Code liefert; dann `confirmar` mit diesem Code, das erneut prüft und ausführt.
+// - Codes gelten nur einmal und laufen nach 10 Minuten ab.
+// - Jede ausgeführte Aktion landet in einem lokalen Verlauf (ohne das Token).
 
 import { randomInt } from "node:crypto";
 import { appendFile, mkdir, readFile, realpath, stat } from "node:fs/promises";
@@ -17,7 +17,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
 import { MoodleError, faltan, fecha, htmlATexto, normalizar } from "./moodle.js";
 
-// ------------------------------------------------------------------ confirmaciones
+// ------------------------------------------------------------------ Bestätigungen
 
 const TTL_MS = 10 * 60_000;
 
@@ -28,7 +28,7 @@ export class Confirmaciones {
   }
 
   crear(accion) {
-    const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin 0/O ni 1/I
+    const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // ohne 0/O und 1/I
     let codigo;
     do codigo = Array.from({ length: 6 }, () => alfabeto[randomInt(alfabeto.length)]).join("");
     while (this.pendientes.has(codigo));
@@ -36,18 +36,18 @@ export class Confirmaciones {
     return codigo;
   }
 
-  /** Devuelve y elimina la acción (un solo uso). */
+  /** Liefert die Aktion und entfernt sie (nur einmal nutzbar). */
   tomar(codigo) {
     const c = String(codigo ?? "").trim().toUpperCase();
     const a = this.pendientes.get(c);
-    if (!a) throw new MoodleError("Código de confirmación desconocido o ya usado. Vuelve a preparar la acción.", "confirmacion");
+    if (!a) throw new MoodleError("Bestätigungscode unbekannt oder schon benutzt. Bereite die Aktion erneut vor.", "confirmacion");
     this.pendientes.delete(c);
-    if (a.expira < this.ahora()) throw new MoodleError("El código caducó (10 min). Vuelve a preparar la acción.", "confirmacion");
+    if (a.expira < this.ahora()) throw new MoodleError("Der Code ist abgelaufen (10 min). Bereite die Aktion erneut vor.", "confirmacion");
     return a;
   }
 }
 
-// ------------------------------------------------------------------ historial
+// ------------------------------------------------------------------ Verlauf
 
 export const rutaHistorial = () => process.env.MOODLE_HISTORIAL || join(homedir(), ".moodle-student-bridge", "historial.jsonl");
 
@@ -57,9 +57,9 @@ export async function registrar(entrada) {
   await appendFile(ruta, JSON.stringify({ fecha: new Date().toISOString(), ...entrada }) + "\n");
 }
 
-// ------------------------------------------------------------------ tipos de archivo
+// ------------------------------------------------------------------ Dateitypen
 
-// Grupos de tipos de Moodle más usados en tareas (core_filetypes).
+// In Aufgaben häufig genutzte Moodle-Dateigruppen (core_filetypes).
 const GRUPOS = {
   archive: [".7z", ".bdoc", ".cdoc", ".ddoc", ".gtar", ".tgz", ".gz", ".gzip", ".hqx", ".rar", ".sit", ".tar", ".zip"],
   document: [".doc", ".docx", ".epub", ".gdoc", ".odt", ".ott", ".oth", ".pdf", ".rtf"],
@@ -73,7 +73,7 @@ const GRUPOS = {
   text: [".txt", ".md", ".java", ".py", ".c", ".cpp", ".h", ".cs", ".rb", ".sql"],
 };
 
-/** "archive,.zip" → { extensiones:Set, desconocidos:[] }. Lista vacía o "*" = cualquier tipo. */
+/** „archive,.zip“ → { extensiones:Set, desconocidos:[] }. Leere Liste oder „*“ = jeder Typ. */
 export function tiposPermitidos(lista = "") {
   const partes = lista.split(/[,;\s]+/).map((p) => p.trim().toLowerCase()).filter(Boolean);
   if (!partes.length || partes.includes("*")) return null;
@@ -89,16 +89,16 @@ export function tiposPermitidos(lista = "") {
 
 const bytes = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-// ------------------------------------------------------------------ análisis de una tarea
+// ------------------------------------------------------------------ Auswertung einer Aufgabe
 
 const cfg = (t, plugin, nombre) => t.configs?.find((c) => c.subtype === "assignsubmission" && c.plugin === plugin && c.name === nombre)?.value;
 
 /**
- * Lee todo lo que importa para entregar/editar/borrar una tarea y lo traduce a:
- *  - estado: texto legible del estado de la entrega
- *  - bloqueos: motivos por los que NO se puede hacer la acción
- *  - avisos: cosas que el usuario debe saber antes de confirmar
- * Solo lectura.
+ * Liest alles, was für Abgeben/Bearbeiten/Löschen einer Aufgabe wichtig ist, und übersetzt es in:
+ *  - estado: lesbarer Abgabestatus
+ *  - bloqueos: Gründe, warum die Aktion NICHT möglich ist
+ *  - avisos: was man vor dem Bestätigen wissen muss
+ * Liest nur.
  */
 export async function analizarTarea(m, t, ahora = Math.floor(Date.now() / 1000)) {
   const s = await m.llamar("mod_assign_get_submission_status", { assignid: t.id });
@@ -122,10 +122,10 @@ export async function analizarTarea(m, t, ahora = Math.floor(Date.now() / 1000))
 
   const status = sub?.status ?? "new";
   const estados = {
-    new: "Todavía no se han realizado envíos",
-    draft: "Borrador (no enviado para calificar)",
-    submitted: "Enviado para calificar",
-    reopened: "Reabierta: puedes hacer un nuevo intento",
+    new: "Keine Abgabe",
+    draft: "Entwurf (nicht zur Bewertung abgegeben)",
+    submitted: "Zur Bewertung abgegeben",
+    reopened: "Erneut geöffnet: Du kannst einen neuen Versuch machen",
   };
 
   const bloqueos = [];
@@ -133,57 +133,57 @@ export async function analizarTarea(m, t, ahora = Math.floor(Date.now() / 1000))
   let disponibilidad;
 
   if (!archivosOn && !textoOn) {
-    disponibilidad = "Esta tarea no requiere que envíes nada en línea (se entrega o evalúa de otra forma).";
-    bloqueos.push("La tarea no tiene entrega en línea: no hay nada que enviar desde Moodle.");
+    disponibilidad = "Für diese Aufgabe musst du online nichts abgeben (Abgabe oder Bewertung läuft anders).";
+    bloqueos.push("Die Aufgabe hat keine Online-Abgabe: In Moodle gibt es nichts abzugeben.");
   } else if (t.allowsubmissionsfromdate && t.allowsubmissionsfromdate > ahora) {
-    disponibilidad = `Aún no se puede entregar: abre el ${fecha(t.allowsubmissionsfromdate)} (${faltan(t.allowsubmissionsfromdate)}).`;
+    disponibilidad = `Abgabe noch nicht möglich: Sie öffnet am ${fecha(t.allowsubmissionsfromdate)} (${faltan(t.allowsubmissionsfromdate)}).`;
     bloqueos.push(disponibilidad);
   } else if (corteEfectivo && corteEfectivo < ahora) {
-    disponibilidad = `Cerrada: la fecha límite fue el ${fecha(corteEfectivo)}. Moodle ya no acepta entregas ni cambios.`;
+    disponibilidad = `Geschlossen: Die letzte Abgabemöglichkeit war am ${fecha(corteEfectivo)}. Moodle nimmt keine Abgaben oder Änderungen mehr an.`;
     bloqueos.push(disponibilidad);
   } else if (la.locked) {
-    disponibilidad = "El profesor bloqueó los cambios en esta entrega.";
+    disponibilidad = "Die Lehrperson hat Änderungen an dieser Abgabe gesperrt.";
     bloqueos.push(disponibilidad);
   } else if (la.submissionsenabled === false) {
-    disponibilidad = "Moodle no permite entregas en este momento.";
+    disponibilidad = "Moodle erlaubt gerade keine Abgaben.";
     bloqueos.push(disponibilidad);
   } else if (!la.canedit) {
     disponibilidad =
       status === "submitted"
-        ? "Ya enviada para calificar; Moodle no permite editarla (solo el profesor puede reabrirla o devolverla a borrador)."
-        : "Moodle no te permite editar esta entrega ahora.";
+        ? "Schon zur Bewertung abgegeben; Moodle erlaubt keine Bearbeitung (nur die Lehrperson kann sie wieder öffnen oder in den Entwurf zurücksetzen)."
+        : "Moodle lässt dich diese Abgabe gerade nicht bearbeiten.";
     bloqueos.push(disponibilidad);
   } else {
-    disponibilidad = status === "submitted" ? "Ya enviada, pero aún puedes modificarla." : "Abierta: puedes entregar.";
+    disponibilidad = status === "submitted" ? "Schon abgegeben, du kannst sie aber noch ändern." : "Offen: Du kannst abgeben.";
   }
 
   if (!bloqueos.length) {
-    if (vence && vence < ahora) avisos.push(`⚠ La fecha de entrega (${fecha(vence)}) ya pasó: lo que envíes o cambies quedará marcado como ENTREGA TARDÍA.`);
-    if (corteEfectivo && corteEfectivo > ahora) avisos.push(`Fecha límite de corte: ${fecha(corteEfectivo)} (${faltan(corteEfectivo)}). Después no se aceptan cambios.`);
+    if (vence && vence < ahora) avisos.push(`⚠ Das Fälligkeitsdatum (${fecha(vence)}) ist vorbei: Was du abgibst oder änderst, wird als VERSPÄTETE ABGABE markiert.`);
+    if (corteEfectivo && corteEfectivo > ahora) avisos.push(`Letzte Abgabemöglichkeit: ${fecha(corteEfectivo)} (${faltan(corteEfectivo)}). Danach werden keine Änderungen mehr angenommen.`);
     if (grupal)
       avisos.push(
-        `👥 Entrega GRUPAL: lo que hagas reemplaza la entrega de todo tu grupo${t.requireallteammemberssubmit ? ", y todos los miembros deben confirmar el envío" : ""}.`,
+        `👥 GRUPPENABGABE: Was du tust, ersetzt die Abgabe deiner ganzen Gruppe${t.requireallteammemberssubmit ? ", und alle Mitglieder müssen die Abgabe bestätigen" : ""}.`,
       );
-    if (la.graded || la.gradingstatus === "graded") avisos.push("⚠ Esta entrega YA FUE CALIFICADA. Modificarla puede hacer que el profesor la revise de nuevo o que la nota no refleje el cambio.");
-    if (t.submissiondrafts) avisos.push("Esta tarea usa borradores: se puede guardar como borrador y enviarla para calificar después. Una vez enviada para calificar YA NO podrás editarla.");
-    else avisos.push("Esta tarea NO usa borradores: al guardar, la entrega queda enviada directamente para calificar.");
+    if (la.graded || la.gradingstatus === "graded") avisos.push("⚠ Diese Abgabe WURDE SCHON BEWERTET. Wenn du sie änderst, sieht die Lehrperson sie vielleicht noch einmal durch oder die Note berücksichtigt die Änderung nicht.");
+    if (t.submissiondrafts) avisos.push("Diese Aufgabe nutzt Entwürfe: Du kannst als Entwurf speichern und später zur Bewertung abgeben. Einmal zur Bewertung abgegeben, kannst du sie NICHT MEHR bearbeiten.");
+    else avisos.push("Diese Aufgabe nutzt KEINE Entwürfe: Beim Speichern ist die Abgabe direkt zur Bewertung abgegeben.");
     if (t.attemptreopenmethod && t.attemptreopenmethod !== "none") {
-      const max = t.maxattempts > 0 ? `${t.maxattempts} intentos en total` : "intentos ilimitados";
-      const como = { manual: "solo si el profesor la reabre", untilpass: "automáticamente si no apruebas", automatic: "automáticamente" }[t.attemptreopenmethod] ?? t.attemptreopenmethod;
-      avisos.push(`Intentos: estás en el intento ${(sub?.attemptnumber ?? 0) + 1}; ${max}; se abre un intento nuevo ${como}.`);
+      const max = t.maxattempts > 0 ? `${t.maxattempts} Versuche insgesamt` : "unbegrenzte Versuche";
+      const como = { manual: "nur, wenn die Lehrperson wieder öffnet", untilpass: "automatisch, wenn du nicht bestehst", automatic: "automatisch" }[t.attemptreopenmethod] ?? t.attemptreopenmethod;
+      avisos.push(`Versuche: Du bist bei Versuch ${(sub?.attemptnumber ?? 0) + 1}; ${max}; ein neuer Versuch öffnet sich ${como}.`);
     }
     if (t.timelimit || la.timelimit) {
       const lim = t.timelimit || la.timelimit;
       avisos.push(
         sub?.timestarted
-          ? `⏱ Tarea con tiempo límite (${Math.round(lim / 60)} min); empezaste el ${fecha(sub.timestarted)}.`
-          : `⏱ Tarea con tiempo límite de ${Math.round(lim / 60)} min: al confirmar se INICIA el temporizador y no se puede pausar.`,
+          ? `⏱ Aufgabe mit Zeitbegrenzung (${Math.round(lim / 60)} min); begonnen am ${fecha(sub.timestarted)}.`
+          : `⏱ Aufgabe mit Zeitbegrenzung von ${Math.round(lim / 60)} min: Mit dem Bestätigen STARTET die Zeit und lässt sich nicht anhalten.`,
       );
     }
     if (t.requiresubmissionstatement) {
-      avisos.push(`📜 Requiere aceptar la declaración de entrega: "${htmlATexto(t.submissionstatement ?? "") || "(Moodle no devolvió el texto)"}"`);
+      avisos.push(`📜 Verlangt die Zustimmung zur Eigenständigkeitserklärung: „${htmlATexto(t.submissionstatement ?? "") || "(Moodle hat den Text nicht geliefert)"}“`);
     }
-    if (t.preventsubmissionnotingroup && grupal && !(la.usergroups?.length)) bloqueos.push("La tarea exige pertenecer a un grupo y no estás en ninguno.");
+    if (t.preventsubmissionnotingroup && grupal && !(la.usergroups?.length)) bloqueos.push("Die Aufgabe verlangt eine Gruppe, du bist aber in keiner.");
   }
 
   return {
@@ -208,53 +208,53 @@ export async function analizarTarea(m, t, ahora = Math.floor(Date.now() / 1000))
   };
 }
 
-/** Bloque de texto con el estado y las reglas de entrega (lo usa ver_tarea). */
+/** Textblock mit Status und Abgaberegeln (genutzt von ver_tarea). */
 export function describirEntrega(a) {
-  const l = [`Estado de la entrega: ${a.estado}`, `¿Se puede entregar?: ${a.disponibilidad}`];
+  const l = [`Abgabestatus: ${a.estado}`, `Abgabe möglich?: ${a.disponibilidad}`];
   if (a.archivosOn)
     l.push(
-      `Archivos: máx. ${a.maxArchivos || "?"} · hasta ${a.maxBytes ? bytes(a.maxBytes) : "?"} · tipos: ${a.tipos ? a.tipos.texto : "cualquiera"}`,
+      `Dateien: max. ${a.maxArchivos || "?"} · bis ${a.maxBytes ? bytes(a.maxBytes) : "?"} · Typen: ${a.tipos ? a.tipos.texto : "beliebig"}`,
     );
-  if (a.textoOn) l.push(`Texto en línea: sí${a.limitePalabras ? ` (máx. ${a.limitePalabras} palabras)` : ""}`);
-  if (a.grupal) l.push("Entrega grupal: sí");
+  if (a.textoOn) l.push(`Texteingabe online: ja${a.limitePalabras ? ` (max. ${a.limitePalabras} Wörter)` : ""}`);
+  if (a.grupal) l.push("Gruppenabgabe: ja");
   for (const av of a.avisos) l.push(av);
   return l.join("\n");
 }
 
-// ------------------------------------------------------------------ validación de una entrega nueva
+// ------------------------------------------------------------------ Prüfung einer neuen Abgabe
 
 /**
- * Valida las rutas locales que se van a subir. Resuelve enlaces simbólicos y rechaza archivos
- * sensibles (claves, .env, carpetas ocultas, datos del MCP o de aplicaciones): así, ni una
- * instrucción maliciosa escondida en un documento puede hacer que se "entregue" un secreto.
+ * Prüft die lokalen Pfade, die hochgeladen werden sollen. Löst symbolische Links auf und lehnt sensible
+ * Dateien ab (Schlüssel, .env, versteckte Ordner, Daten des MCP oder von Programmen): So kann auch eine
+ * bösartige, in einem Dokument versteckte Anweisung kein Geheimnis „abgeben“ lassen.
  */
 export async function leerArchivosLocales(rutas) {
   const salida = [];
   for (const r of rutas) {
     const ruta = resolve(r);
-    // Primero la ruta pedida: así ni siquiera se revela si un archivo protegido existe.
+    // Zuerst der angefragte Pfad: So wird nicht einmal verraten, ob eine geschützte Datei existiert.
     const previo = motivoArchivoBloqueado(ruta);
-    if (previo) throw new MoodleError(`⛔ No se puede subir ${basename(ruta)} por seguridad: ${previo}`, "archivo_bloqueado");
+    if (previo) throw new MoodleError(`⛔ Hochladen nicht erlaubt: ${basename(ruta)} – aus Sicherheitsgründen: ${previo}`, "archivo_bloqueado");
     let real, info;
     try {
       real = await realpath(ruta);
       info = await stat(real);
     } catch {
-      throw new MoodleError(`No existe el archivo: ${ruta}`);
+      throw new MoodleError(`Die Datei gibt es nicht: ${ruta}`);
     }
-    if (!info.isFile()) throw new MoodleError(`No es un archivo: ${ruta}`);
+    if (!info.isFile()) throw new MoodleError(`Das ist keine Datei: ${ruta}`);
     const motivo = motivoArchivoBloqueado(real);
-    if (motivo) throw new MoodleError(`⛔ No se puede subir ${basename(ruta)} por seguridad: ${motivo}`, "archivo_bloqueado");
+    if (motivo) throw new MoodleError(`⛔ Hochladen nicht erlaubt: ${basename(ruta)} – aus Sicherheitsgründen: ${motivo}`, "archivo_bloqueado");
     salida.push({ ruta: real, nombre: basename(ruta), tamano: info.size });
   }
   return salida;
 }
 
 /**
- * Junta los archivos a entregar desde sus orígenes posibles:
- *  - rutas locales (solo en modo local; con las protecciones de leerArchivosLocales)
- *  - "Mis archivos privados" de Moodle
- * Cada elemento trae `obtener()` para leer los bytes recién al confirmar.
+ * Sammelt die abzugebenden Dateien aus ihren möglichen Quellen:
+ *  - lokale Pfade (nur im lokalen Modus; mit dem Schutz von leerArchivosLocales)
+ *  - „Meine Dateien“ in Moodle
+ * Jedes Element bringt `obtener()` mit, um die Bytes erst beim Bestätigen zu lesen.
  */
 export async function reunirArchivos(m, { archivos = [], privados = [] } = {}) {
   const salida = [];
@@ -265,8 +265,8 @@ export async function reunirArchivos(m, { archivos = [], privados = [] } = {}) {
       const q = normalizar(p.replace(/^\/+/, ""));
       let hallados = lista.filter((f) => normalizar(f.ruta.replace(/^\/+/, "")) === q || normalizar(f.filename) === q);
       if (!hallados.length) hallados = lista.filter((f) => normalizar(f.ruta).includes(q));
-      if (!hallados.length) throw new MoodleError(`No encontré "${p}" en tus archivos privados. Usa archivos_privados para ver la lista.`);
-      if (hallados.length > 1) throw new MoodleError(`"${p}" coincide con varios archivos privados: ${hallados.map((f) => f.ruta).join(", ")}.`);
+      if (!hallados.length) throw new MoodleError(`Nicht gefunden: „${p}“ in deinen eigenen Dateien. Nutze archivos_privados für die Liste.`);
+      if (hallados.length > 1) throw new MoodleError(`„${p}“ passt auf mehrere eigene Dateien: ${hallados.map((f) => f.ruta).join(", ")}.`);
       const f = hallados[0];
       salida.push({ nombre: f.filename, tamano: f.filesize, origen: "privado", obtener: () => m.bajar(f.fileurl) });
     }
@@ -274,93 +274,93 @@ export async function reunirArchivos(m, { archivos = [], privados = [] } = {}) {
   return salida;
 }
 
-/** Comprueba archivos/texto contra las reglas de la tarea. Devuelve problemas (bloqueos) y avisos. */
+/** Prüft Dateien/Text gegen die Regeln der Aufgabe. Liefert Probleme (Sperren) und Hinweise. */
 export function validarContenido(a, { archivosNuevos = [], modo = "reemplazar", texto }) {
   const problemas = [];
   const avisos = [];
   const finales = modo === "agregar" ? [...a.archivosActuales.map((f) => ({ nombre: f.filename, tamano: f.filesize })), ...archivosNuevos] : archivosNuevos;
 
-  if (archivosNuevos.length && !a.archivosOn) problemas.push("Esta tarea no acepta archivos.");
-  if (texto !== undefined && !a.textoOn) problemas.push("Esta tarea no acepta texto en línea.");
+  if (archivosNuevos.length && !a.archivosOn) problemas.push("Diese Aufgabe nimmt keine Dateien an.");
+  if (texto !== undefined && !a.textoOn) problemas.push("Diese Aufgabe nimmt keine Texteingabe an.");
   if (a.archivosOn) {
     if (a.maxArchivos && finales.length > a.maxArchivos)
-      problemas.push(`La tarea acepta como máximo ${a.maxArchivos} archivo(s) y quedarían ${finales.length}.`);
+      problemas.push(`Die Aufgabe erlaubt höchstens ${a.maxArchivos} Datei(en), es wären aber ${finales.length}.`);
     for (const f of archivosNuevos) {
-      if (a.maxBytes && f.tamano > a.maxBytes) problemas.push(`${f.nombre} pesa ${bytes(f.tamano)}; el máximo es ${bytes(a.maxBytes)}.`);
-      if (f.tamano === 0) problemas.push(`${f.nombre} está vacío.`);
+      if (a.maxBytes && f.tamano > a.maxBytes) problemas.push(`${f.nombre} ist zu groß: ${bytes(f.tamano)}; erlaubt sind höchstens ${bytes(a.maxBytes)}.`);
+      if (f.tamano === 0) problemas.push(`${f.nombre} ist leer.`);
       if (a.tipos) {
         const ext = extname(f.nombre).toLowerCase();
         if (!a.tipos.extensiones.has(ext)) {
-          if (a.tipos.desconocidos.length) avisos.push(`No pude verificar si ${ext || "(sin extensión)"} está permitido (tipos: ${a.tipos.texto}).`);
-          else problemas.push(`${f.nombre}: tipo ${ext || "(sin extensión)"} no permitido. Permitidos: ${a.tipos.texto}.`);
+          if (a.tipos.desconocidos.length) avisos.push(`Ich konnte nicht prüfen, ob ${ext || "(ohne Endung)"} erlaubt ist (Typen: ${a.tipos.texto}).`);
+          else problemas.push(`${f.nombre}: Typ ${ext || "(ohne Endung)"} nicht erlaubt. Erlaubt: ${a.tipos.texto}.`);
         }
       }
     }
     const nombres = finales.map((f) => f.nombre.toLowerCase());
-    if (new Set(nombres).size !== nombres.length) problemas.push("Habría dos archivos con el mismo nombre.");
+    if (new Set(nombres).size !== nombres.length) problemas.push("Es gäbe zwei Dateien mit demselben Namen.");
   }
   if (texto !== undefined && a.limitePalabras) {
     const palabras = htmlATexto(texto).split(/\s+/).filter(Boolean).length;
-    if (palabras > a.limitePalabras) problemas.push(`El texto tiene ${palabras} palabras; el límite es ${a.limitePalabras}.`);
+    if (palabras > a.limitePalabras) problemas.push(`Der Text hat ${palabras} Wörter; die Grenze ist ${a.limitePalabras}.`);
   }
   const textoFinal = texto !== undefined ? texto : a.textoActual;
-  if (!finales.length && !htmlATexto(textoFinal ?? "").trim()) problemas.push("La entrega quedaría vacía.");
+  if (!finales.length && !htmlATexto(textoFinal ?? "").trim()) problemas.push("Die Abgabe wäre leer.");
 
   if (modo === "reemplazar" && archivosNuevos.length && a.archivosActuales.length)
-    avisos.push(`Se ELIMINARÁN los archivos actuales: ${a.archivosActuales.map((f) => f.filename).join(", ")}.`);
-  if (texto !== undefined && htmlATexto(a.textoActual).trim()) avisos.push("Se REEMPLAZARÁ el texto en línea actual.");
+    avisos.push(`Die aktuellen Dateien werden GELÖSCHT: ${a.archivosActuales.map((f) => f.filename).join(", ")}.`);
+  if (texto !== undefined && htmlATexto(a.textoActual).trim()) avisos.push("Der aktuelle Online-Text wird ERSETZT.");
   return { problemas, avisos, finales };
 }
 
-// ------------------------------------------------------------------ registro de herramientas
+// ------------------------------------------------------------------ Registrierung der Werkzeuge
 
 /**
- * @param herramienta  función de index.js que registra una tool
- * @param moodle       () => instancia Moodle
- * @param resolverTarea, resolverCurso  helpers de index.js
+ * @param herramienta  Funktion aus index.js, die ein Werkzeug registriert
+ * @param moodle       () => Moodle-Instanz
+ * @param resolverTarea, resolverCurso  Hilfsfunktionen aus index.js
  */
 const RESULTADOS = {
-  entrega: ["Entrega guardada", "Ver la entrega en Moodle"],
-  borrar_entrega: ["Entrega eliminada", "Ver la tarea en Moodle"],
-  mensaje: ["Mensaje enviado", "Ver la conversación en Moodle"],
-  foro_respuesta: ["Respuesta publicada", "Ver la respuesta en el foro"],
-  foro_nueva: ["Discusión creada", "Ver la discusión en Moodle"],
-  foro_editar: ["Mensaje editado", "Ver el mensaje en el foro"],
-  foro_borrar: ["Mensaje borrado", "Ver la discusión en Moodle"],
-  asistencia: ["Asistencia registrada", "Ver mi asistencia en Moodle"],
+  entrega: ["Abgabe gespeichert", "Abgabe in Moodle ansehen"],
+  borrar_entrega: ["Abgabe gelöscht", "Aufgabe in Moodle ansehen"],
+  mensaje: ["Mitteilung gesendet", "Unterhaltung in Moodle ansehen"],
+  foro_respuesta: ["Antwort veröffentlicht", "Antwort im Forum ansehen"],
+  foro_nueva: ["Diskussion erstellt", "Diskussion in Moodle ansehen"],
+  foro_editar: ["Beitrag bearbeitet", "Beitrag im Forum ansehen"],
+  foro_borrar: ["Beitrag gelöscht", "Diskussion in Moodle ansehen"],
+  asistencia: ["Anwesenheit erfasst", "Meine Anwesenheit in Moodle ansehen"],
 };
 
 export function registrarEscritura({ herramienta, moodle, resolverTarea, resolverCurso, resolverAlias = () => null, remoto = false, confirmaciones = new Confirmaciones() }) {
   const lineas = (titulo, items) => (items.length ? [`\n${titulo}`, ...items.map((i) => `- ${i}`)] : []);
 
   const pie = (codigo) =>
-    `\n\nCódigo de confirmación: ${codigo} (válido 10 min, un solo uso).\n` +
-    "NO se ha hecho ningún cambio todavía. Muéstrale este resumen al usuario y llama a `confirmar` con el código SOLO si el usuario lo aprueba explícitamente.";
+    `\n\nBestätigungscode: ${codigo} (10 min gültig, nur einmal verwendbar).\n` +
+    "Es wurde noch NICHTS geändert. Zeige diese Zusammenfassung und rufe `confirmar` mit dem Code NUR auf, wenn sie ausdrücklich freigegeben wird.";
 
-  // ---------------- entregas
+  // ---------------- Abgaben
 
   herramienta(
     "preparar_entrega",
     remoto
-      ? "PASO 1 de 2 para entregar o editar una tarea con texto en línea o con archivos de 'Mis archivos privados'. Para subir un archivo del celular o la computadora, NO uses esta herramienta: dale al usuario el enlace de entrega de la tarea (ver_tarea) y que suba el archivo en Moodle. Solo comprueba (no cambia nada) y devuelve un resumen y un código para `confirmar`."
-      : "PASO 1 de 2 para entregar o editar una tarea. Solo comprueba (no cambia nada): estado, fechas, intentos, entrega grupal, tipos y tamaño de archivos. Devuelve un resumen y un código para `confirmar`.",
+      ? "SCHRITT 1 von 2, um eine Aufgabe mit Texteingabe oder mit Dateien aus „Meine Dateien“ abzugeben oder zu bearbeiten. Um eine Datei vom Handy oder Computer hochzuladen, nutze dieses Werkzeug NICHT: Gib den Abgabelink der Aufgabe weiter (ver_tarea), die Datei wird dann in Moodle hochgeladen. Prüft nur (ändert nichts) und liefert eine Zusammenfassung und einen Code für `confirmar`."
+      : "SCHRITT 1 von 2, um eine Aufgabe abzugeben oder zu bearbeiten. Prüft nur (ändert nichts): Status, Fristen, Versuche, Gruppenabgabe, Typ und Größe der Dateien. Liefert eine Zusammenfassung und einen Code für `confirmar`.",
     {
-      tarea: z.string().describe("Id o nombre de la tarea"),
+      tarea: z.string().describe("ID oder Name der Aufgabe"),
       curso: z.string().optional(),
-      archivos: z.array(z.string()).optional().describe(remoto ? "No disponible en remoto: el usuario sube el archivo en Moodle con el enlace de entrega" : "Rutas locales de los archivos a entregar"),
-      privados: z.array(z.string()).optional().describe("Nombres de archivos de 'Mis archivos privados' de Moodle (ver archivos_privados)"),
-      texto: z.string().optional().describe("Texto en línea (HTML o texto plano), si la tarea lo admite"),
-      modo: z.enum(["reemplazar", "agregar"]).default("reemplazar").describe("reemplazar los archivos actuales o agregarlos a los existentes"),
-      enviar_para_calificar: z.boolean().default(true).describe("En tareas con borradores: además de guardar, enviarla para calificar"),
+      archivos: z.array(z.string()).optional().describe(remoto ? "Im Remote-Modus nicht verfügbar: Die Datei wird über den Abgabelink direkt in Moodle hochgeladen" : "Lokale Pfade der abzugebenden Dateien"),
+      privados: z.array(z.string()).optional().describe("Dateinamen aus „Meine Dateien“ in Moodle (siehe archivos_privados)"),
+      texto: z.string().optional().describe("Online-Text (HTML oder reiner Text), falls die Aufgabe ihn erlaubt"),
+      modo: z.enum(["reemplazar", "agregar"]).default("reemplazar").describe("vorhandene Dateien ersetzen (reemplazar) oder neue hinzufügen (agregar)"),
+      enviar_para_calificar: z.boolean().default(true).describe("Bei Aufgaben mit Entwürfen: nicht nur speichern, sondern auch zur Bewertung abgeben"),
     },
     async ({ tarea, curso, archivos = [], privados = [], texto, modo = "reemplazar", enviar_para_calificar = true }) => {
       if (remoto && archivos.length) {
         const t = await resolverTarea(tarea, curso).catch(() => null);
         throw new MoodleError(
-          `En modo remoto no se pueden leer archivos del dispositivo. Para subir el archivo, ${t ? `abre la tarea en Moodle (modo entrega): ${moodle().enlaceEntrega(t.cmid)}` : "abre la tarea en Moodle con el enlace 📤 de ver_tarea"}.`,
+          `Im Remote-Modus lassen sich keine Dateien vom Gerät lesen. Um die Datei hochzuladen, ${t ? `öffne die Aufgabe in Moodle (Abgabemodus): ${moodle().enlaceEntrega(t.cmid)}` : "öffne die Aufgabe in Moodle über den 📤-Link aus ver_tarea"}.`,
         );
       }
-      if (!archivos.length && !privados.length && texto === undefined) throw new MoodleError("Indica archivos, archivos privados y/o texto para entregar.");
+      if (!archivos.length && !privados.length && texto === undefined) throw new MoodleError("Gib Dateien, eigene Moodle-Dateien und/oder Text zum Abgeben an.");
       const t = await resolverTarea(tarea, curso);
       const a = await analizarTarea(moodle(), t);
       const nuevos = await reunirArchivos(moodle(), { archivos, privados });
@@ -368,23 +368,23 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
       const bloqueos = [...a.bloqueos, ...v.problemas];
 
       const r = [
-        `# Preparar entrega: ${t.name}`,
-        `Curso: ${t.curso}`,
-        `Vence: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}`,
-        `Estado actual: ${a.estado}`,
-        `Disponibilidad: ${a.disponibilidad}`,
-        ...lineas("Quedará así:", [
-          ...(a.archivosOn ? [`Archivos (${v.finales.length}): ${v.finales.map((f) => `${f.nombre} (${bytes(f.tamano ?? 0)})`).join(", ") || "ninguno"}`] : []),
-          ...(texto !== undefined ? [`Texto en línea: ${htmlATexto(texto).slice(0, 200)}${texto.length > 200 ? "…" : ""}`] : []),
+        `# Abgabe vorbereiten: ${t.name}`,
+        `Kurs: ${t.curso}`,
+        `Fällig: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}`,
+        `Aktueller Status: ${a.estado}`,
+        `Verfügbarkeit: ${a.disponibilidad}`,
+        ...lineas("So wird es danach aussehen:", [
+          ...(a.archivosOn ? [`Dateien (${v.finales.length}): ${v.finales.map((f) => `${f.nombre} (${bytes(f.tamano ?? 0)})`).join(", ") || "keine"}`] : []),
+          ...(texto !== undefined ? [`Online-Text: ${htmlATexto(texto).slice(0, 200)}${texto.length > 200 ? "…" : ""}`] : []),
           t.submissiondrafts
             ? enviar_para_calificar
-              ? "Se guardará y se ENVIARÁ PARA CALIFICAR (después no podrás editarla)."
-              : "Se guardará como BORRADOR (no se envía para calificar)."
-            : "Se guardará y quedará enviada para calificar (la tarea no usa borradores).",
+              ? "Wird gespeichert und ZUR BEWERTUNG ABGEGEBEN (danach kannst du nichts mehr bearbeiten)."
+              : "Wird als ENTWURF gespeichert (nicht zur Bewertung abgegeben)."
+            : "Wird gespeichert und ist damit zur Bewertung abgegeben (die Aufgabe nutzt keine Entwürfe).",
         ]),
-        ...lineas("⚠ Avisos:", [...a.avisos, ...v.avisos]),
+        ...lineas("⚠ Hinweise:", [...a.avisos, ...v.avisos]),
       ];
-      if (bloqueos.length) return [...r, ...lineas("⛔ No se puede hacer:", bloqueos), "\nNo se generó código de confirmación."].join("\n");
+      if (bloqueos.length) return [...r, ...lineas("⛔ Nicht möglich:", bloqueos), "\nEs wurde kein Bestätigungscode erzeugt."].join("\n");
 
       const codigo = confirmaciones.crear({
         tipo: "entrega",
@@ -397,53 +397,53 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
         enviar: !!(t.submissiondrafts && enviar_para_calificar),
         requiereDeclaracion: !!t.requiresubmissionstatement,
       });
-      return r.join("\n") + (t.requiresubmissionstatement ? "\n\nAl confirmar hay que pasar aceptar_declaracion=true (el usuario debe aceptarla)." : "") + pie(codigo);
+      return r.join("\n") + (t.requiresubmissionstatement ? "\n\nBeim Bestätigen muss aceptar_declaracion=true übergeben werden (die Erklärung muss ausdrücklich angenommen werden)." : "") + pie(codigo);
     },
   );
 
   herramienta(
     "preparar_borrado_entrega",
-    "PASO 1 de 2 para ELIMINAR tu entrega de una tarea (archivos y texto). Solo comprueba; devuelve un resumen y un código para `confirmar`.",
+    "SCHRITT 1 von 2, um deine Abgabe zu einer Aufgabe zu LÖSCHEN (Dateien und Text). Prüft nur; liefert eine Zusammenfassung und einen Code für `confirmar`.",
     { tarea: z.string(), curso: z.string().optional() },
     async ({ tarea, curso }) => {
       const t = await resolverTarea(tarea, curso);
       const a = await analizarTarea(moodle(), t);
       const bloqueos = [...a.bloqueos];
-      if (a.status === "new" && !a.archivosActuales.length && !htmlATexto(a.textoActual).trim()) bloqueos.push("No hay ninguna entrega que borrar.");
-      const avisos = [...a.avisos.filter((x) => !/borradores|Intentos|GRUPAL|tiempo límite/.test(x))];
+      if (a.status === "new" && !a.archivosActuales.length && !htmlATexto(a.textoActual).trim()) bloqueos.push("Es gibt keine Abgabe zum Löschen.");
+      const avisos = [...a.avisos.filter((x) => !/Entwürfe|Versuche:|GRUPPENABGABE|Zeitbegrenzung/.test(x))];
       const ahora = Date.now() / 1000;
-      if (t.cutoffdate && t.cutoffdate > ahora) avisos.push(`Si la borras, podrás volver a entregar solo hasta el ${fecha(t.cutoffdate)}.`);
-      if (t.duedate && t.duedate < ahora) avisos.push("⚠ La fecha de entrega ya pasó: si vuelves a entregar, quedará como TARDÍA.");
-      if (a.grupal) avisos.push("👥 Se borrará la entrega de TODO tu grupo.");
+      if (t.cutoffdate && t.cutoffdate > ahora) avisos.push(`Wenn du sie löschst, kannst du nur noch bis zu diesem Zeitpunkt neu abgeben: ${fecha(t.cutoffdate)}.`);
+      if (t.duedate && t.duedate < ahora) avisos.push("⚠ Das Fälligkeitsdatum ist vorbei: Wenn du erneut abgibst, gilt das als VERSPÄTET.");
+      if (a.grupal) avisos.push("👥 Die Abgabe deiner GANZEN Gruppe wird gelöscht.");
       const r = [
-        `# Eliminar entrega: ${t.name}`,
-        `Curso: ${t.curso}`,
-        `Estado actual: ${a.estado}`,
-        ...lineas("Se eliminará:", [
+        `# Abgabe löschen: ${t.name}`,
+        `Kurs: ${t.curso}`,
+        `Aktueller Status: ${a.estado}`,
+        ...lineas("Gelöscht wird:", [
           ...a.archivosActuales.map((f) => `${f.filename} (${bytes(f.filesize ?? 0)})`),
-          ...(htmlATexto(a.textoActual).trim() ? ["el texto en línea"] : []),
+          ...(htmlATexto(a.textoActual).trim() ? ["der Online-Text"] : []),
         ]),
-        ...lineas("⚠ Avisos:", avisos),
-        "\nEsta acción NO se puede deshacer desde Moodle.",
+        ...lineas("⚠ Hinweise:", avisos),
+        "\nDiese Aktion lässt sich in Moodle NICHT rückgängig machen.",
       ];
-      if (bloqueos.length) return [...r, ...lineas("⛔ No se puede hacer:", bloqueos), "\nNo se generó código de confirmación."].join("\n");
+      if (bloqueos.length) return [...r, ...lineas("⛔ Nicht möglich:", bloqueos), "\nEs wurde kein Bestätigungscode erzeugt."].join("\n");
       const codigo = confirmaciones.crear({ tipo: "borrar_entrega", assignid: t.id, nombre: t.name });
       return r.join("\n") + pie(codigo);
     },
   );
 
-  // ---------------- mensajes
+  // ---------------- Mitteilungen
 
   async function resolverDestinatario(destinatario) {
     const m = moodle();
     const { userid } = await m.sitio();
     const d = String(destinatario).trim();
-    if (/^(yo|mi|mí|me|self|a mi mismo|a mí mismo)$/i.test(d)) {
+    if (/^(ich|mich|mir|mich selbst|mir selbst|yo|mi|mí|me|self|a mi mismo|a mí mismo)$/i.test(d)) {
       const c = await m.llamar("core_message_get_self_conversation", { userid });
-      return { conversacion: c.id, nombre: "tú mismo (notas personales)", propio: true };
+      return { conversacion: c.id, nombre: "dich selbst (persönliche Notizen)", propio: true };
     }
     const convs = await m.conversaciones(50);
-    // Modo anónimo: el usuario (o el asistente) puede escribir a alguien por su alias.
+    // Anonymer Modus: Man kann jemandem unter dem Alias schreiben.
     const porAlias = resolverAlias(d);
     if (porAlias) {
       const c = convs.find((cv) => cv.members.some((x) => x.id === porAlias.id) && cv.members.length <= 2);
@@ -460,28 +460,28 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
     const r = await m.llamar("core_message_message_search_users", { userid, search: d, limitfrom: 0, limitnum: 10 });
     const todos = [...(r.contacts ?? []), ...(r.noncontacts ?? [])];
     if (todos.length === 1) return { usuario: todos[0].id, nombre: todos[0].fullname };
-    if (!todos.length && !unicos.length) throw new MoodleError(`No encontré a "${d}". Usa parte del nombre como aparece en Moodle.`);
-    const lista = (unicos.length > 1 ? unicos : todos).map((x) => `- ${x.fullname} (id ${x.id})`).join("\n");
-    throw new MoodleError(`"${d}" coincide con varias personas:\n${lista}\nSé más específico.`);
+    if (!todos.length && !unicos.length) throw new MoodleError(`Nicht gefunden: „${d}“. Nutze einen Teil des Namens, wie er in Moodle steht.`);
+    const lista = (unicos.length > 1 ? unicos : todos).map((x) => `- ${x.fullname} (ID ${x.id})`).join("\n");
+    throw new MoodleError(`„${d}“ passt auf mehrere Personen:\n${lista}\nGib den Namen genauer an.`);
   }
 
   herramienta(
     "preparar_mensaje",
-    "PASO 1 de 2 para enviar un mensaje privado de Moodle. Destinatario: 'yo' (tus notas personales), un id de conversación o parte del nombre. Solo comprueba; devuelve vista previa y código.",
+    "SCHRITT 1 von 2, um eine private Moodle-Mitteilung zu senden. Empfänger/in: „ich“ (deine persönlichen Notizen), eine Unterhaltungs-ID oder ein Teil des Namens. Prüft nur; liefert Vorschau und Code.",
     { destinatario: z.string(), texto: z.string().min(1).max(4000) },
     async ({ destinatario, texto }) => {
       const d = await resolverDestinatario(destinatario);
       const codigo = confirmaciones.crear({ tipo: "mensaje", ...d, texto });
       return [
-        "# Enviar mensaje",
-        `Para: ${d.nombre}`,
-        `Texto:\n${texto}`,
-        ...(d.propio ? [] : ["\n⚠ El destinatario recibirá una notificación (y posiblemente un correo). Un mensaje enviado no se puede retirar del lado del destinatario."]),
+        "# Mitteilung senden",
+        `An: ${d.nombre}`,
+        `Text:\n${texto}`,
+        ...(d.propio ? [] : ["\n⚠ Die empfangende Person bekommt eine Benachrichtigung (und eventuell eine E-Mail). Eine gesendete Mitteilung lässt sich bei ihr nicht zurückholen."]),
       ].join("\n") + pie(codigo);
     },
   );
 
-  // ---------------- foros
+  // ---------------- Foren
 
   async function postInfo(postid) {
     const r = await moodle().llamar("mod_forum_get_discussion_post", { postid });
@@ -490,25 +490,25 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
 
   herramienta(
     "preparar_publicacion_foro",
-    "PASO 1 de 2 para publicar en un foro: responder a una discusión (discusion o responder_a) o abrir una nueva (foro). Solo comprueba; devuelve vista previa y código.",
+    "SCHRITT 1 von 2, um in einem Forum zu schreiben: auf eine Diskussion antworten (discusion oder responder_a) oder eine neue eröffnen (foro). Prüft nur; liefert Vorschau und Code.",
     {
-      discusion: z.number().int().optional().describe("Id de la discusión a la que responder (responde al mensaje inicial)"),
-      responder_a: z.number().int().optional().describe("Id de un mensaje concreto al que responder"),
-      foro: z.number().int().optional().describe("Id del foro donde abrir una discusión nueva"),
+      discusion: z.number().int().optional().describe("ID der Diskussion, auf die geantwortet wird (antwortet auf den ersten Beitrag)"),
+      responder_a: z.number().int().optional().describe("ID eines bestimmten Beitrags, auf den geantwortet wird"),
+      foro: z.number().int().optional().describe("ID des Forums, in dem eine neue Diskussion eröffnet wird"),
       asunto: z.string().optional(),
       texto: z.string().min(1),
     },
     async ({ discusion, responder_a, foro, asunto, texto }) => {
       const m = moodle();
-      if ([discusion, responder_a, foro].filter((x) => x !== undefined).length !== 1) throw new MoodleError("Indica solo uno: discusion, responder_a o foro.");
+      if ([discusion, responder_a, foro].filter((x) => x !== undefined).length !== 1) throw new MoodleError("Gib nur eines an: discusion, responder_a oder foro.");
       if (foro !== undefined) {
         const f = (await m.foros()).find((x) => x.id === foro);
-        if (!f) throw new MoodleError(`No encontré el foro ${foro} en tus cursos.`);
+        if (!f) throw new MoodleError(`Forum nicht gefunden: ${foro} (in deinen Kursen).`);
         const puede = await m.llamar("mod_forum_can_add_discussion", { forumid: foro });
-        if (!puede.status) return `⛔ No puedes abrir discusiones en "${f.name}".`;
-        if (!asunto) throw new MoodleError("Una discusión nueva necesita asunto.");
+        if (!puede.status) return `⛔ Du kannst keine Diskussion eröffnen in „${f.name}“.`;
+        if (!asunto) throw new MoodleError("Eine neue Diskussion braucht einen Betreff (asunto).");
         const codigo = confirmaciones.crear({ tipo: "foro_nueva", foro, asunto, texto, nombre: f.name });
-        return [`# Nueva discusión en "${f.name}"`, `Asunto: ${asunto}`, `Texto:\n${texto}`, "\n⚠ Todos los suscritos al foro (normalmente el curso completo) recibirán una notificación."].join("\n") + pie(codigo);
+        return [`# Neue Diskussion in „${f.name}“`, `Betreff: ${asunto}`, `Text:\n${texto}`, "\n⚠ Alle, die das Forum abonniert haben (normalerweise der ganze Kurs), bekommen eine Benachrichtigung."].join("\n") + pie(codigo);
       }
       let padre;
       if (responder_a !== undefined) padre = await postInfo(responder_a);
@@ -516,50 +516,50 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
         const r = await m.llamar("mod_forum_get_discussion_posts", { discussionid: discusion, sortby: "created", sortdirection: "ASC" });
         padre = r.posts.find((p) => !p.parentid) ?? r.posts[0];
       }
-      if (!padre) throw new MoodleError("No encontré el mensaje al que responder.");
-      if (padre.capabilities && padre.capabilities.reply === false) return "⛔ No puedes responder en esta discusión (cerrada, bloqueada o sin permiso).";
+      if (!padre) throw new MoodleError("Der Beitrag, auf den du antworten willst, wurde nicht gefunden.");
+      if (padre.capabilities && padre.capabilities.reply === false) return "⛔ Du kannst in dieser Diskussion nicht antworten (geschlossen, gesperrt oder keine Berechtigung).";
       const asuntoFinal = asunto ?? (padre.subject?.startsWith("Re:") ? padre.subject : `Re: ${padre.subject}`);
       const codigo = confirmaciones.crear({ tipo: "foro_respuesta", discusion: padre.discussionid ?? discusion, postid: padre.id, asunto: asuntoFinal, texto, nombre: padre.subject });
       return [
-        `# Responder en el foro`,
-        `A: "${padre.subject}" de ${padre.author?.fullname ?? "?"}`,
-        `Asunto: ${asuntoFinal}`,
-        `Texto:\n${texto}`,
-        "\n⚠ La respuesta será visible para el curso. Normalmente solo puedes editarla o borrarla durante 30 minutos.",
+        `# Im Forum antworten`,
+        `An: „${padre.subject}“ von ${padre.author?.fullname ?? "?"}`,
+        `Betreff: ${asuntoFinal}`,
+        `Text:\n${texto}`,
+        "\n⚠ Die Antwort ist für den Kurs sichtbar. Bearbeiten oder löschen kannst du sie normalerweise nur 30 Minuten lang.",
       ].join("\n") + pie(codigo);
     },
   );
 
   herramienta(
     "preparar_edicion_foro",
-    "PASO 1 de 2 para editar un mensaje tuyo en un foro. Solo comprueba permisos; devuelve vista previa y código.",
-    { mensaje: z.number().int().describe("Id del mensaje (post)"), texto: z.string().min(1), asunto: z.string().optional() },
+    "SCHRITT 1 von 2, um einen eigenen Forumsbeitrag zu bearbeiten. Prüft nur die Berechtigung; liefert Vorschau und Code.",
+    { mensaje: z.number().int().describe("ID des Beitrags (Post)"), texto: z.string().min(1), asunto: z.string().optional() },
     async ({ mensaje, texto, asunto }) => {
       const p = await postInfo(mensaje);
-      if (!p.capabilities?.edit) return "⛔ No puedes editar este mensaje (no es tuyo o ya pasó el tiempo de edición).";
+      if (!p.capabilities?.edit) return "⛔ Du kannst diesen Beitrag nicht bearbeiten (er ist nicht von dir oder die Bearbeitungszeit ist vorbei).";
       const codigo = confirmaciones.crear({ tipo: "foro_editar", discusion: p.discussionid, postid: p.id, asunto: asunto ?? p.subject, texto, nombre: p.subject });
       return [
-        `# Editar mensaje "${p.subject}"`,
-        `Texto actual:\n${htmlATexto(p.message).slice(0, 500)}`,
-        `\nTexto nuevo:\n${texto}`,
+        `# Beitrag bearbeiten „${p.subject}“`,
+        `Aktueller Text:\n${htmlATexto(p.message).slice(0, 500)}`,
+        `\nNeuer Text:\n${texto}`,
       ].join("\n") + pie(codigo);
     },
   );
 
   herramienta(
     "preparar_borrado_foro",
-    "PASO 1 de 2 para borrar un mensaje tuyo de un foro. Si es el mensaje inicial se borra la discusión completa. Solo comprueba; devuelve código.",
-    { mensaje: z.number().int().describe("Id del mensaje (post)") },
+    "SCHRITT 1 von 2, um einen eigenen Forumsbeitrag zu löschen. Ist es der erste Beitrag, wird die ganze Diskussion gelöscht. Prüft nur; liefert einen Code.",
+    { mensaje: z.number().int().describe("ID des Beitrags (Post)") },
     async ({ mensaje }) => {
       const p = await postInfo(mensaje);
-      if (!p.capabilities?.delete) return "⛔ No puedes borrar este mensaje (no es tuyo, tiene respuestas o ya pasó el tiempo permitido).";
+      if (!p.capabilities?.delete) return "⛔ Du kannst diesen Beitrag nicht löschen (er ist nicht von dir, hat Antworten oder die erlaubte Zeit ist vorbei).";
       const inicial = !p.parentid;
       const codigo = confirmaciones.crear({ tipo: "foro_borrar", discusion: inicial ? null : p.discussionid, postid: p.id, nombre: p.subject });
       return [
-        `# Borrar mensaje "${p.subject}"`,
+        `# Beitrag löschen „${p.subject}“`,
         htmlATexto(p.message).slice(0, 300),
-        inicial ? "\n⚠ Es el mensaje INICIAL: se borrará la discusión completa con todas sus respuestas." : "",
-        "\nNo se puede deshacer.",
+        inicial ? "\n⚠ Es ist der ERSTE Beitrag: Die ganze Diskussion mit allen Antworten wird gelöscht." : "",
+        "\nDas lässt sich nicht rückgängig machen.",
       ].join("\n") + pie(codigo);
     },
   );
@@ -568,10 +568,10 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
 
   herramienta(
     "confirmar",
-    "PASO 2: ejecuta una acción preparada con preparar_*. Úsala SOLO cuando el usuario haya aprobado explícitamente el resumen. Vuelve a comprobar todo antes de ejecutar.",
+    "SCHRITT 2: Führt eine mit preparar_* vorbereitete Aktion aus. NUR verwenden, wenn die Zusammenfassung ausdrücklich freigegeben wurde. Prüft vor dem Ausführen alles noch einmal.",
     {
-      codigo: z.string().describe("Código devuelto por preparar_*"),
-      aceptar_declaracion: z.boolean().optional().describe("Solo si la tarea exige declaración de entrega y el usuario la acepta"),
+      codigo: z.string().describe("Von preparar_* gelieferter Code"),
+      aceptar_declaracion: z.boolean().optional().describe("Nur, wenn die Aufgabe eine Eigenständigkeitserklärung verlangt und sie ausdrücklich angenommen wurde"),
     },
     async ({ codigo, aceptar_declaracion }) => {
       const acc = confirmaciones.tomar(codigo);
@@ -580,13 +580,13 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
         const res = await ejecutar(m, acc, { aceptar_declaracion, resolverTarea });
         await registrar({ accion: acc.tipo, objetivo: acc.nombre, resultado: "ok", detalle: res.detalle });
         if (!RESULTADOS[acc.tipo]) return res.texto;
-        // Widget de resultado: qué se hizo y el enlace para comprobarlo en Moodle.
+        // Ergebnis-Widget: was getan wurde und der Link, um es in Moodle zu prüfen.
         return {
           texto: res.texto,
           datos: {
             titulo: RESULTADOS[acc.tipo][0],
             nombre: acc.nombre ?? null,
-            detalle: res.texto.replace(/^✔\s*/, "").split("\n").filter((l) => !/^Revísala en:/.test(l)),
+            detalle: res.texto.replace(/^✔\s*/, "").split("\n").filter((l) => !/^Prüfe sie hier:/.test(l)),
             enlace: res.enlace ?? null,
             boton: RESULTADOS[acc.tipo][1],
           },
@@ -595,7 +595,7 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
         await registrar({ accion: acc.tipo, objetivo: acc.nombre, resultado: "error", error: e.message }).catch(() => {});
         throw e;
       } finally {
-        // Después de intentar escribir en Moodle nada de lo guardado en caché sirve: se vuelve a pedir en vivo.
+        // Nach jedem Schreibversuch in Moodle ist alles Zwischengespeicherte wertlos: Es wird neu und live abgefragt.
         m.limpiarCache();
       }
     },
@@ -604,14 +604,14 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
 
   herramienta(
     "historial_acciones",
-    "Muestra las últimas acciones de escritura ejecutadas (entregas, mensajes, foros) desde este equipo.",
+    "Zeigt die letzten ausgeführten Schreibaktionen (Abgaben, Mitteilungen, Foren) von diesem Gerät.",
     { limite: z.number().int().min(1).max(100).default(20) },
     async ({ limite = 20 }) => {
       let txt;
       try {
         txt = await readFile(rutaHistorial(), "utf8");
       } catch {
-        return "Todavía no hay acciones registradas.";
+        return "Noch keine Aktionen im Verlauf.";
       }
       const filas = txt.trim().split("\n").filter(Boolean).slice(-limite).reverse().map((l) => JSON.parse(l));
       return filas.map((f) => `- ${f.fecha} · ${f.accion} · ${f.objetivo ?? ""} · ${f.resultado}${f.error ? ` (${f.error})` : ""}`).join("\n");
@@ -621,7 +621,7 @@ export function registrarEscritura({ herramienta, moodle, resolverTarea, resolve
   return confirmaciones;
 }
 
-// ------------------------------------------------------------------ ejecución
+// ------------------------------------------------------------------ Ausführung
 
 export async function ejecutar(m, acc, { aceptar_declaracion, resolverTarea } = {}) {
   switch (acc.tipo) {
@@ -630,13 +630,13 @@ export async function ejecutar(m, acc, { aceptar_declaracion, resolverTarea } = 
     case "borrar_entrega": {
       const t = await resolverTarea(String(acc.assignid));
       const a = await analizarTarea(m, t);
-      if (a.bloqueos.length) throw new MoodleError(`Cancelado, la situación cambió: ${a.bloqueos.join(" ")}`);
+      if (a.bloqueos.length) throw new MoodleError(`Abgebrochen, die Lage hat sich geändert: ${a.bloqueos.join(" ")}`);
       const { userid } = await m.sitio();
       const r = await m.llamar("mod_assign_remove_submission", { userid, assignid: acc.assignid });
-      if (r.status === false || r.warnings?.length) throw new MoodleError(`Moodle no eliminó la entrega: ${r.warnings?.map((w) => w.message).join("; ") || "sin detalle"}`);
+      if (r.status === false || r.warnings?.length) throw new MoodleError(`Moodle hat die Abgabe nicht gelöscht: ${r.warnings?.map((w) => w.message).join("; ") || "ohne Angabe"}`);
       m.limpiarCache();
       const despues = await analizarTarea(m, t);
-      return { texto: `✔ Entrega eliminada de "${acc.nombre}". Estado ahora: ${despues.estado}.`, detalle: { assignid: acc.assignid }, enlace: `${m.url}/mod/assign/view.php?id=${t.cmid}` };
+      return { texto: `✔ Abgabe gelöscht bei „${acc.nombre}“. Status jetzt: ${despues.estado}.`, detalle: { assignid: acc.assignid }, enlace: `${m.url}/mod/assign/view.php?id=${t.cmid}` };
     }
     case "quiz_iniciar":
     case "quiz_enviar":
@@ -648,54 +648,54 @@ export async function ejecutar(m, acc, { aceptar_declaracion, resolverTarea } = 
       if (acc.conversacion) r = await m.llamar("core_message_send_messages_to_conversation", { conversationid: acc.conversacion, messages: [{ text: acc.texto, textformat: 2 }] });
       else r = await m.llamar("core_message_send_instant_messages", { messages: [{ touserid: acc.usuario, text: acc.texto, textformat: 2 }] });
       const enviado = Array.isArray(r) ? r[0] : r;
-      if (enviado?.errormessage || enviado?.msgid === -1) throw new MoodleError(`Moodle rechazó el mensaje: ${enviado.errormessage}`);
+      if (enviado?.errormessage || enviado?.msgid === -1) throw new MoodleError(`Moodle hat die Mitteilung abgelehnt: ${enviado.errormessage}`);
       const enlace = acc.conversacion ? `${m.url}/message/index.php?convid=${acc.conversacion}` : acc.usuario ? `${m.url}/message/index.php?id=${acc.usuario}` : `${m.url}/message/index.php`;
-      return { texto: `✔ Mensaje enviado a ${acc.nombre}.`, detalle: { conversacion: acc.conversacion, usuario: acc.usuario, msgid: enviado?.id ?? enviado?.msgid }, enlace };
+      return { texto: `✔ Mitteilung gesendet an ${acc.nombre}.`, detalle: { conversacion: acc.conversacion, usuario: acc.usuario, msgid: enviado?.id ?? enviado?.msgid }, enlace };
     }
     case "foro_respuesta": {
       const r = await m.llamar("mod_forum_add_discussion_post", { postid: acc.postid, subject: acc.asunto, message: acc.texto, messageformat: 2 });
-      return { texto: `✔ Respuesta publicada (id ${r.postid}).`, detalle: { postid: r.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}#p${r.postid}` : null };
+      return { texto: `✔ Antwort veröffentlicht (ID ${r.postid}).`, detalle: { postid: r.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}#p${r.postid}` : null };
     }
     case "foro_nueva": {
       const r = await m.llamar("mod_forum_add_discussion", { forumid: acc.foro, subject: acc.asunto, message: acc.texto, messageformat: 2 });
-      return { texto: `✔ Discusión creada (id ${r.discussionid}).`, detalle: { discussionid: r.discussionid }, enlace: `${m.url}/mod/forum/discuss.php?d=${r.discussionid}` };
+      return { texto: `✔ Diskussion erstellt (ID ${r.discussionid}).`, detalle: { discussionid: r.discussionid }, enlace: `${m.url}/mod/forum/discuss.php?d=${r.discussionid}` };
     }
     case "foro_editar": {
       const r = await m.llamar("mod_forum_update_discussion_post", { postid: acc.postid, subject: acc.asunto, message: acc.texto, messageformat: 2 });
-      if (!r.status) throw new MoodleError(`Moodle no editó el mensaje: ${r.warnings?.map((w) => w.message).join("; ") || "sin detalle"}`);
-      return { texto: "✔ Mensaje editado.", detalle: { postid: acc.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}#p${acc.postid}` : null };
+      if (!r.status) throw new MoodleError(`Moodle hat den Beitrag nicht bearbeitet: ${r.warnings?.map((w) => w.message).join("; ") || "ohne Angabe"}`);
+      return { texto: "✔ Beitrag bearbeitet.", detalle: { postid: acc.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}#p${acc.postid}` : null };
     }
     case "foro_borrar": {
       const r = await m.llamar("mod_forum_delete_post", { postid: acc.postid });
-      if (!r.status) throw new MoodleError(`Moodle no borró el mensaje: ${r.warnings?.map((w) => w.message).join("; ") || "sin detalle"}`);
-      return { texto: "✔ Mensaje borrado.", detalle: { postid: acc.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}` : null };
+      if (!r.status) throw new MoodleError(`Moodle hat den Beitrag nicht gelöscht: ${r.warnings?.map((w) => w.message).join("; ") || "ohne Angabe"}`);
+      return { texto: "✔ Beitrag gelöscht.", detalle: { postid: acc.postid }, enlace: acc.discusion ? `${m.url}/mod/forum/discuss.php?d=${acc.discusion}` : null };
     }
     default:
-      throw new MoodleError(`Acción desconocida: ${acc.tipo}`);
+      throw new MoodleError(`Unbekannte Aktion: ${acc.tipo}`);
   }
 }
 
 async function ejecutarEntrega(m, acc, { aceptar_declaracion, resolverTarea }) {
   if (acc.requiereDeclaracion && !aceptar_declaracion)
-    throw new MoodleError("Esta tarea exige aceptar la declaración de entrega: vuelve a llamar a confirmar con aceptar_declaracion=true si el usuario la acepta. (El código ya se usó: prepara la entrega de nuevo.)");
+    throw new MoodleError("Diese Aufgabe verlangt die Zustimmung zur Eigenständigkeitserklärung: Rufe confirmar erneut mit aceptar_declaracion=true auf, wenn sie ausdrücklich angenommen wird. (Der Code ist verbraucht: Bereite die Abgabe erneut vor.)");
 
-  // 1. Revalidar con datos frescos: si algo cambió desde preparar_entrega, se cancela.
+  // 1. Mit frischen Daten erneut prüfen: Hat sich seit preparar_entrega etwas geändert, wird abgebrochen.
   m.limpiarCache();
   const t = await resolverTarea(String(acc.assignid));
   const a = await analizarTarea(m, t);
   const nuevos = await reunirArchivos(m, acc);
   const v = validarContenido(a, { archivosNuevos: nuevos, modo: acc.modo, texto: acc.texto });
   const bloqueos = [...a.bloqueos, ...v.problemas];
-  if (bloqueos.length) throw new MoodleError(`Cancelado, no se envió nada: ${bloqueos.join(" ")}`);
+  if (bloqueos.length) throw new MoodleError(`Abgebrochen, es wurde nichts gesendet: ${bloqueos.join(" ")}`);
 
-  // 2. Tareas con tiempo límite: hay que iniciar el intento.
+  // 2. Aufgaben mit Zeitbegrenzung: Der Versuch muss gestartet werden.
   if ((t.timelimit || a.la.timelimit) && !a.sub?.timestarted) {
     const r = await m.llamar("mod_assign_start_submission", { assignid: t.id });
-    if (r.warnings?.length) throw new MoodleError(`No se pudo iniciar el intento: ${r.warnings.map((w) => w.message).join("; ")}`);
+    if (r.warnings?.length) throw new MoodleError(`Der Versuch ließ sich nicht starten: ${r.warnings.map((w) => w.message).join("; ")}`);
   }
 
-  // 3. Subir archivos al borrador privado. Moodle reemplaza todos los archivos de la entrega con
-  //    los del borrador, así que en modo "agregar" (o si solo cambia el texto) se vuelven a subir los actuales.
+  // 3. Dateien in den privaten Entwurfsbereich laden. Moodle ersetzt alle Dateien der Abgabe durch die
+  //    des Entwurfs; bei „agregar“ (oder wenn sich nur der Text ändert) werden die aktuellen daher neu hochgeladen.
   const plugindata = {};
   if (a.archivosOn) {
     const conservar = acc.modo === "agregar" || !nuevos.length ? a.archivosActuales : [];
@@ -712,22 +712,22 @@ async function ejecutarEntrega(m, acc, { aceptar_declaracion, resolverTarea }) {
     plugindata.onlinetext_editor = { text: acc.texto !== undefined ? acc.texto : a.textoActual, format: 1, itemid };
   }
 
-  // 4. Guardar la entrega.
+  // 4. Abgabe speichern.
   const avisosGuardar = await m.llamar("mod_assign_save_submission", { assignmentid: t.id, plugindata });
-  if (Array.isArray(avisosGuardar) && avisosGuardar.length) throw new MoodleError(`Moodle no guardó la entrega: ${avisosGuardar.map((w) => w.message ?? w.item).join("; ")}`);
+  if (Array.isArray(avisosGuardar) && avisosGuardar.length) throw new MoodleError(`Moodle hat die Abgabe nicht gespeichert: ${avisosGuardar.map((w) => w.message ?? w.item).join("; ")}`);
 
-  // 5. En tareas con borradores, enviar para calificar si se pidió.
+  // 5. Bei Aufgaben mit Entwürfen zur Bewertung abgeben, wenn gewünscht.
   if (acc.enviar) {
     const w = await m.llamar("mod_assign_submit_for_grading", { assignmentid: t.id, acceptsubmissionstatement: !!aceptar_declaracion });
-    if (Array.isArray(w) && w.length) throw new MoodleError(`Se guardó como borrador, pero no se pudo enviar para calificar: ${w.map((x) => x.message ?? x.item).join("; ")}`);
+    if (Array.isArray(w) && w.length) throw new MoodleError(`Als Entwurf gespeichert, aber die Abgabe zur Bewertung hat nicht geklappt: ${w.map((x) => x.message ?? x.item).join("; ")}`);
   }
 
-  // 6. Verificar lo que quedó en Moodle.
+  // 6. Prüfen, was in Moodle angekommen ist.
   m.limpiarCache();
   const despues = await analizarTarea(m, t);
-  const archivos = despues.archivosActuales.map((f) => f.filename).join(", ") || "ninguno";
+  const archivos = despues.archivosActuales.map((f) => f.filename).join(", ") || "keine";
   return {
-    texto: `✔ Entrega guardada en "${t.name}".\nEstado ahora: ${despues.estado}\nArchivos en Moodle: ${archivos}\nRevísala en: ${m.url}/mod/assign/view.php?id=${t.cmid}`,
+    texto: `✔ Abgabe gespeichert bei „${t.name}“.\nStatus jetzt: ${despues.estado}\nDateien in Moodle: ${archivos}\nPrüfe sie hier: ${m.url}/mod/assign/view.php?id=${t.cmid}`,
     detalle: { assignid: t.id, estado: despues.status, archivos: despues.archivosActuales.map((f) => f.filename) },
     enlace: `${m.url}/mod/assign/view.php?id=${t.cmid}`,
   };

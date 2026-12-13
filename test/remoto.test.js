@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { claveValida, crearLimitador, generarClave, mismaClave } from "../src/remoto.js";
 
-test("claves: longitud mínima, caracteres seguros y comparación constante", () => {
+test("Schlüssel: Mindestlänge, sichere Zeichen und konstanter Vergleich", () => {
   const c = generarClave();
   assert.ok(claveValida(c) && c.length >= 43);
   assert.equal(claveValida("corta"), false);
@@ -15,7 +15,7 @@ test("claves: longitud mínima, caracteres seguros y comparación constante", ()
   assert.equal(mismaClave("/mcp/ab", "/mcp/abc"), false);
 });
 
-test("limitador: corta al pasar el máximo y se recupera al minuto", () => {
+test("Begrenzer: sperrt beim Überschreiten und erholt sich nach einer Minute", () => {
   let t = 0;
   const ok = crearLimitador(3, () => t);
   assert.deepEqual([ok("a"), ok("a"), ok("a"), ok("a")], [true, true, true, false]);
@@ -36,7 +36,7 @@ async function arrancar(env) {
     const t = setTimeout(() => mal(new Error(`no arrancó: ${log}`)), 15_000);
     srv.stderr.on("data", (d) => {
       log += d;
-      const m = log.match(/escuchando en http:\/\/127\.0\.0\.1:(\d+)/);
+      const m = log.match(/lauscht auf http:\/\/127\.0\.0\.1:(\d+)/);
       if (m) {
         clearTimeout(t);
         ok(Number(m[1]));
@@ -46,7 +46,7 @@ async function arrancar(env) {
   return { srv, clave, base: `http://127.0.0.1:${puerto}`, log: () => log };
 }
 
-test("servidor remoto: rutas, clave y herramientas por HTTP", async () => {
+test("Remote-Server: Routen, Schlüssel und Werkzeuge über HTTP", async () => {
   const { srv, clave, base, log } = await arrancar({});
   try {
     assert.ok(!log().includes(clave), "la clave no se imprime si viene de la configuración");
@@ -67,7 +67,7 @@ test("servidor remoto: rutas, clave y herramientas por HTTP", async () => {
   }
 });
 
-test("servidor remoto: la escritura exige doble llave y nunca sube archivos locales", async () => {
+test("Remote-Server: Schreiben verlangt doppelte Sicherung und lädt nie lokale Dateien hoch", async () => {
   const solo = await arrancar({ MOODLE_ESCRITURA: "1" });
   try {
     const c = new Client({ name: "t", version: "0" });
@@ -84,7 +84,7 @@ test("servidor remoto: la escritura exige doble llave y nunca sube archivos loca
     assert.ok((await c.listTools()).tools.some((t) => t.name === "preparar_entrega"));
     const r = await c.callTool({ name: "preparar_entrega", arguments: { tarea: "1", archivos: ["C:/tarea.zip"] } });
     assert.equal(r.isError, true);
-    assert.match(r.content[0].text, /En modo remoto no se pueden leer archivos del dispositivo/);
+    assert.match(r.content[0].text, /Im Remote-Modus lassen sich keine Dateien vom Gerät lesen/);
     assert.ok(!(await c.listTools()).tools.some((t) => t.name === "preparar_subida"), "ya no hay página de subida");
     await c.close();
   } finally {
@@ -92,7 +92,7 @@ test("servidor remoto: la escritura exige doble llave y nunca sube archivos loca
   }
 });
 
-test("servidor remoto: el modo restringido exige su propia llave en remoto", async () => {
+test("Remote-Server: der eingeschränkte Modus verlangt einen eigenen Schlüssel", async () => {
   const base = { MOODLE_ESCRITURA: "1", MOODLE_REMOTO_ESCRITURA: "1", MOODLE_MODO_RESTRINGIDO: "1", MOODLE_ACEPTO_RESPONSABILIDAD: "si" };
   for (const [extra, esperado] of [[{}, false], [{ MOODLE_REMOTO_RESTRINGIDO: "1" }, true]]) {
     const s = await arrancar({ ...base, ...extra });
@@ -108,7 +108,7 @@ test("servidor remoto: el modo restringido exige su propia llave en remoto", asy
   }
 });
 
-test("una sesión desconocida (servidor reiniciado) se atiende igual en vez de dar 404", async () => {
+test("eine unbekannte Sitzung (Server neu gestartet) wird trotzdem bedient statt mit 404", async () => {
   const { iniciarRemoto } = await import("../src/remoto.js");
   const { McpServer } = await import("@modelcontextprotocol/sdk/server/mcp.js");
   const crear = () => {

@@ -1,11 +1,11 @@
-// Compatibilidad entre universidades: cada Moodle tiene su versión y habilita distintas funciones para
-// la app móvil. Al conectar se lee core_webservice_get_site_info (la lista de funciones que admite el
-// token) y se ocultan las herramientas que no podrían funcionar en ese sitio, en vez de que fallen.
+// Kompatibilität zwischen Hochschulen: Jedes Moodle hat seine Version und gibt andere Funktionen für die
+// mobile App frei. Beim Verbinden wird core_webservice_get_site_info gelesen (die Liste der Funktionen, die
+// das Token erlaubt), und Werkzeuge, die dort nicht funktionieren könnten, werden ausgeblendet statt zu scheitern.
 //
-// Solo se ocultan herramientas cuya función ESENCIAL falta. Si el Moodle no informa ninguna función
-// (lista vacía), no se oculta nada.
+// Ausgeblendet wird nur, wenn eine UNVERZICHTBARE Funktion fehlt. Meldet Moodle gar keine Funktionen
+// (leere Liste), wird nichts ausgeblendet.
 
-/** Herramienta → funciones de Moodle sin las cuales no puede funcionar. */
+/** Werkzeug → Moodle-Funktionen, ohne die es nicht arbeiten kann. */
 export const REQUISITOS = {
   listar_tareas: ["mod_assign_get_assignments"],
   ver_tarea: ["mod_assign_get_assignments"],
@@ -35,19 +35,19 @@ export const REQUISITOS = {
   preparar_borrado_foro: ["mod_forum_delete_post"],
 };
 
-/** Conjunto de funciones que el Moodle dice admitir, o null si no informa ninguna. */
+/** Menge der Funktionen, die Moodle nach eigener Angabe unterstützt, oder null, wenn es keine nennt. */
 export function funcionesDelSitio(info) {
   const fs = (info?.functions ?? []).map((f) => f.name).filter(Boolean);
   return fs.length ? new Set(fs) : null;
 }
 
-/** Funciones que faltan para una herramienta (vacío si funciona o si no hay información). */
+/** Fehlende Funktionen für ein Werkzeug (leer, wenn es geht oder nichts bekannt ist). */
 export function faltantes(nombre, disponibles) {
   if (!disponibles) return [];
   return (REQUISITOS[nombre] ?? []).filter((f) => !disponibles.has(f));
 }
 
-/** { herramienta: [funciones que faltan] } para las herramientas que no funcionarían en este sitio. */
+/** { Werkzeug: [fehlende Funktionen] } für die Werkzeuge, die auf dieser Seite nicht funktionieren würden. */
 export function noSoportadas(nombres, disponibles) {
   const r = {};
   for (const n of nombres) {
@@ -57,5 +57,5 @@ export function noSoportadas(nombres, disponibles) {
   return r;
 }
 
-/** Se puede desactivar con MOODLE_OCULTAR_NO_SOPORTADAS=0 (para depurar). */
+/** Abschaltbar mit MOODLE_OCULTAR_NO_SOPORTADAS=0 (zur Fehlersuche). */
 export const ocultarActivo = (env = process.env) => env.MOODLE_OCULTAR_NO_SOPORTADAS !== "0";

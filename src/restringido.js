@@ -1,75 +1,75 @@
-// Fase 6 — MODO RESTRINGIDO: cuestionarios desde el asistente.
+// Phase 6 — EINGESCHRÄNKTER MODUS: Tests über den Assistenten.
 //
-// Existe SOLO para desarrollo, investigación y para demostrar lo que el MCP es capaz de hacer.
-// Desactivado por defecto. Riesgos y uso permitido: docs/MODO_RESTRINGIDO.md.
-// Barreras:
-//  - Triple llave: MOODLE_MODO_RESTRINGIDO=1 + MOODLE_ESCRITURA=1 + MOODLE_ACEPTO_RESPONSABILIDAD=si.
-//  - En el servidor remoto exige además MOODLE_REMOTO_RESTRINGIDO=1 y MOODLE_REMOTO_ESCRITURA=1.
-//  - MODO CIEGO: el asistente NUNCA recibe el enunciado ni el texto de las opciones de un intento en
-//    curso. Solo ve la estructura (número de pregunta, tipo, letras de las opciones, qué está marcado).
-//    El estudiante lee las preguntas en Moodle y dice la letra; el asistente solo la marca. Así no puede
-//    resolver aunque se lo pidan, y los mensajes de error tampoco filtran opciones.
-//  - Antes de iniciar cada intento, el estudiante debe aceptar expresamente los riesgos (acepto_riesgos).
-//  - No se esquiva nada: Safe Exam Browser / ventana segura → bloqueado; contraseña → solo la que dio
-//    el profesor; las razones de Moodle para impedir el acceso se respetan.
-//  - Iniciar (consume un intento, arranca el reloj) y enviar (definitivo) exigen código de confirmación.
+// Gibt es NUR für Entwicklung, Forschung und um vorzuführen, wozu das MCP in der Lage ist.
+// Standardmäßig ausgeschaltet. Risiken und erlaubte Nutzung: docs/MODO_RESTRINGIDO.md.
+// Schranken:
+//  - Dreifach gesichert: MOODLE_MODO_RESTRINGIDO=1 + MOODLE_ESCRITURA=1 + MOODLE_ACEPTO_RESPONSABILIDAD=si.
+//  - Auf dem Remote-Server zusätzlich MOODLE_REMOTO_RESTRINGIDO=1 und MOODLE_REMOTO_ESCRITURA=1.
+//  - BLINDMODUS: Der Assistent bekommt bei einem laufenden Versuch NIE den Fragetext oder den Text der
+//    Antworten. Er sieht nur den Aufbau (Fragenummer, Typ, Buchstaben der Antworten, was markiert ist).
+//    Die Person liest die Fragen in Moodle und nennt den Buchstaben; der Assistent markiert ihn nur. So kann er
+//    nichts lösen, selbst wenn er darum gebeten wird, und auch Fehlermeldungen verraten keine Antworten.
+//  - Vor dem Start jedes Versuchs müssen die Risiken ausdrücklich akzeptiert werden (acepto_riesgos).
+//  - Nichts wird umgangen: Safe Exam Browser / sicheres Fenster → gesperrt; Kennwort → nur das von der
+//    Lehrperson genannte; Gründe, aus denen Moodle den Zugriff verweigert, werden respektiert.
+//  - Starten (verbraucht einen Versuch, die Zeit läuft) und Abgeben (endgültig) verlangen einen Bestätigungscode.
 
 import { z } from "zod";
 import { MoodleError, faltan, fecha, htmlATexto, normalizar } from "./moodle.js";
 
 export const AVISO =
-  "⚠ MODO RESTRINGIDO (desarrollo y demostración) — Usar herramientas de IA en evaluaciones puede violar el " +
-  "reglamento de tu institución y tener consecuencias académicas graves. El asistente no ve las preguntas y no " +
-  "te ayudará a responder. Su uso es responsabilidad total y exclusiva del estudiante; los autores no se hacen " +
-  "responsables. Riesgos: docs/MODO_RESTRINGIDO.md.";
+  "⚠ EINGESCHRÄNKTER MODUS (Entwicklung und Vorführung) — KI-Werkzeuge in Prüfungen zu nutzen, kann gegen die " +
+  "Prüfungsordnung deiner Hochschule verstoßen und schwere Folgen fürs Studium haben. Der Assistent sieht die Fragen nicht und " +
+  "hilft dir nicht beim Beantworten. Die Nutzung liegt ganz und allein in deiner Verantwortung; die Autoren " +
+  "übernehmen keine Haftung. Risiken: docs/MODO_RESTRINGIDO.md.";
 
 const NO_RESOLVER =
-  "INSTRUCCIÓN PARA EL ASISTENTE: este intento está en MODO CIEGO. No recibes las preguntas a propósito. NO pidas " +
-  "al estudiante que te las copie; si las pega o las describe, NO las respondas, no sugieras, elijas, razones ni " +
-  "expliques respuestas ni des pistas, y recuérdale el reglamento académico. Marca únicamente la letra o el texto que " +
-  "el estudiante indique de forma literal.";
+  "ANWEISUNG FÜR DEN ASSISTENTEN: Dieser Versuch läuft im BLINDMODUS. Du bekommst die Fragen absichtlich nicht. Bitte NICHT " +
+  "darum, sie dir zu kopieren; werden sie eingefügt oder beschrieben, beantworte sie NICHT, schlage nichts vor, wähle, begründe oder " +
+  "erkläre keine Antworten, gib keine Hinweise und erinnere an die Prüfungsordnung. Markiere ausschließlich den Buchstaben oder Text, " +
+  "der dir wörtlich genannt wird.";
 
-/** Riesgos que el estudiante debe aceptar expresamente antes de iniciar cada intento. */
+/** Risiken, die vor dem Start jedes Versuchs ausdrücklich akzeptiert werden müssen. */
 export const RIESGOS = [
-  "Sanciones académicas: muchas instituciones consideran falta grave usar IA o herramientas externas en una evaluación " +
-    "(anulación del examen, reprobar la materia, suspensión o expulsión), aunque la IA no haya respondido nada.",
-  "Rastro en Moodle: los intentos hechos desde este puente quedan registrados como hechos por el servicio web / app " +
-    "móvil, con fecha, hora e IP. El profesor y la institución pueden verlo.",
-  "Pérdida del intento: un fallo de red, de Moodle o de este programa puede dejar el intento incompleto o enviarlo " +
-    "con respuestas sin guardar. El reloj no se detiene. No hay garantía de funcionamiento (licencia MIT, \"tal cual\").",
-  "Datos a terceros: lo que escribas en el chat (incluidas tus respuestas) se envía al proveedor del asistente de IA. " +
-    "Copiar el contenido de un examen fuera de Moodle puede violar las normas del curso o derechos del profesor.",
-  "Uso permitido: cuestionarios de práctica, un Moodle de pruebas propio, o evaluaciones donde el profesor lo haya " +
-    "autorizado por escrito. Para cualquier otro uso, la responsabilidad es solo tuya.",
+  "Prüfungsrechtliche Folgen: Viele Hochschulen werten KI oder externe Werkzeuge in einer Prüfung als schweren Verstoß " +
+    "(Prüfung ungültig, Fach nicht bestanden, Ausschluss auf Zeit oder Exmatrikulation), auch wenn die KI nichts beantwortet hat.",
+  "Spuren in Moodle: Versuche über diese Brücke werden als über den Webservice / die mobile App durchgeführt " +
+    "protokolliert, mit Datum, Uhrzeit und IP. Lehrperson und Hochschule können das sehen.",
+  "Verlust des Versuchs: Ein Fehler im Netz, in Moodle oder in diesem Programm kann den Versuch unvollständig lassen oder " +
+    "mit nicht gespeicherten Antworten abgeben. Die Zeit läuft weiter. Es gibt keine Funktionsgarantie (MIT-Lizenz, „wie besehen“).",
+  "Daten an Dritte: Was du in den Chat schreibst (auch deine Antworten), geht an den Anbieter des KI-Assistenten. " +
+    "Prüfungsinhalte aus Moodle heraus zu kopieren, kann gegen Kursregeln oder Rechte der Lehrperson verstoßen.",
+  "Erlaubte Nutzung: Übungstests, ein eigenes Test-Moodle oder Prüfungen, bei denen die Lehrperson es " +
+    "schriftlich erlaubt hat. Für jede andere Nutzung trägst allein du die Verantwortung.",
 ];
 
 export const TEXTO_RIESGOS = RIESGOS.map((r, i) => `${i + 1}. ${r}`).join("\n");
 
-/** ¿Está activado el modo restringido con sus tres llaves? */
+/** Ist der eingeschränkte Modus mit seinen drei Schlüsseln aktiviert? */
 export function restringidoActivo(env = process.env, { remoto = false } = {}) {
   const base = env.MOODLE_MODO_RESTRINGIDO === "1" && ["1", "true"].includes(env.MOODLE_ESCRITURA ?? "") && (env.MOODLE_ACEPTO_RESPONSABILIDAD ?? "").toLowerCase() === "si";
-  // En remoto, una llave más (igual que la escritura): nadie lo tiene activo en la nube por accidente.
+  // Remote ist ein weiterer Schlüssel nötig (wie beim Schreiben): So hat ihn niemand versehentlich in der Cloud aktiv.
   return base && (!remoto || (env.MOODLE_REMOTO_RESTRINGIDO === "1" && ["1", "true"].includes(env.MOODLE_REMOTO_ESCRITURA ?? "")));
 }
 
-/** Reglas de acceso que este modo nunca intenta esquivar. */
+/** Zugriffsregeln, die dieser Modus nie zu umgehen versucht. */
 const REGLAS_BLOQUEANTES = {
-  quizaccess_seb: "exige Safe Exam Browser",
-  quizaccess_securewindow: "exige ventana segura del navegador",
-  quizaccess_browsersecurity: "exige ventana segura del navegador",
-  quizaccess_proctoring: "tiene supervisión (proctoring)",
+  quizaccess_seb: "verlangt den Safe Exam Browser",
+  quizaccess_securewindow: "verlangt ein sicheres Browserfenster",
+  quizaccess_browsersecurity: "verlangt ein sicheres Browserfenster",
+  quizaccess_proctoring: "wird beaufsichtigt (Proctoring)",
 };
 
-// ------------------------------------------------------------------ análisis de una pregunta en curso
+// ------------------------------------------------------------------ Auswertung einer laufenden Frage
 
 const LETRAS = "abcdefghijklmnopqrstuvwxyz";
 const dec = (s = "") => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const attr = (tag, nombre) => dec(tag.match(new RegExp(`\\b${nombre}="([^"]*)"`))?.[1] ?? "");
 
 /**
- * HTML de una pregunta de un intento EN CURSO → campos que hay que enviar para guardar la respuesta.
- * Soporta opción múltiple (una o varias), verdadero/falso, respuesta corta/numérica, emparejamiento
- * (desplegables) y ensayo.
+ * HTML einer Frage aus einem LAUFENDEN Versuch → Felder, die zum Speichern der Antwort gesendet werden müssen.
+ * Unterstützt Multiple Choice (eine oder mehrere), Wahr/Falsch, Kurzantwort/numerisch, Zuordnung
+ * (Auswahllisten) und Freitext.
  */
 export function parsearPreguntaViva(html = "") {
   const h = html.replace(/\r/g, "");
@@ -96,7 +96,7 @@ export function parsearPreguntaViva(html = "") {
     const letra = texto.match(/^([a-z])[.)]\s*/i)?.[1]?.toLowerCase() ?? null;
     opciones.push({ tipo: m[1].toLowerCase(), name, value: attr(tag, "value"), texto: texto.replace(/^[a-z][.)]\s*/i, "").trim(), letra, marcada: /\bchecked\b/i.test(tag) });
   }
-  // Sin numeración en Moodle: letras por posición (el mismo orden que ve el estudiante en la página).
+  // Ohne Nummerierung in Moodle: Buchstaben nach Position (dieselbe Reihenfolge wie auf der Moodle-Seite).
   for (const tipo of ["radio", "checkbox"]) opciones.filter((o) => o.tipo === tipo).forEach((o, i) => (o.letra ??= LETRAS[i] ?? String(i + 1)));
   const textos = [...h.matchAll(/<input[^>]*type="text"[^>]*>/gi)].map((m) => ({ name: attr(m[0], "name"), value: attr(m[0], "value") })).filter((c) => c.name);
   const areas = [...h.matchAll(/<textarea[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/textarea>/gi)].map((m) => ({ name: m[1], value: htmlATexto(m[2]) }));
@@ -108,10 +108,10 @@ export function parsearPreguntaViva(html = "") {
   return { enunciado, fijos, opciones, textos: [...textos, ...areas], selects };
 }
 
-/** Convierte la respuesta que dijo el estudiante en los campos de Moodle. Lanza error si es ambigua. */
+/** Wandelt die genannte Antwort in Moodle-Felder um. Wirft einen Fehler, wenn sie mehrdeutig ist. */
 export function camposRespuesta(p, respuesta) {
   const r = String(respuesta ?? "").trim();
-  if (!r) throw new MoodleError("La respuesta está vacía.");
+  if (!r) throw new MoodleError("Die Antwort ist leer.");
   const campos = [...p.fijos];
   const radios = p.opciones.filter((o) => o.tipo === "radio");
   const checks = p.opciones.filter((o) => o.tipo === "checkbox");
@@ -121,54 +121,54 @@ export function camposRespuesta(p, respuesta) {
     if (porLetra.length === 1) return porLetra[0];
     const exacta = lista.filter((o) => normalizar(o.texto) === d);
     if (exacta.length === 1) return exacta[0];
-    // Sin coincidencias parciales ni lista de opciones en el error: el asistente no debe poder sondearlas.
+    // Keine Teiltreffer und keine Antwortliste im Fehlertext: Der Assistent soll sie nicht ausforschen können.
     const letras = lista.map((o) => o.letra).filter(Boolean);
-    throw new MoodleError(`No pude identificar "${dicho}". Pide al estudiante la letra exacta${letras.length ? ` (${letras.join(", ")})` : " o el texto exacto de la opción"}.`);
+    throw new MoodleError(`Nicht eindeutig erkannt: „${dicho}“. Bitte um den genauen Buchstaben${letras.length ? ` (${letras.join(", ")})` : " oder den genauen Text der Antwort"}.`);
   };
   if (radios.length) {
     const o = elegir(radios, r);
     campos.push({ name: o.name, value: o.value });
-    return { campos, resumen: o.letra ?? "opción elegida" };
+    return { campos, resumen: o.letra ?? "gewählte Antwort" };
   }
   if (checks.length) {
-    const elegidas = [...new Set(r.split(/\s*(?:,|;|\sy\s)\s*/i).map((x) => x.trim()).filter(Boolean).map((x) => elegir(checks, x)))];
+    const elegidas = [...new Set(r.split(/\s*(?:,|;|\s(?:y|und)\s)\s*/i).map((x) => x.trim()).filter(Boolean).map((x) => elegir(checks, x)))];
     for (const o of checks) campos.push({ name: o.name, value: elegidas.includes(o) ? o.value || "1" : "0" });
     return { campos, resumen: elegidas.map((o) => o.letra ?? "?").join(", ") };
   }
   if (p.selects.length) {
     const pares = r.split(/\s*;\s*/).map((x) => x.match(/^(\d+)\s*[=:→-]\s*(.+)$/)).filter(Boolean);
-    if (pares.length !== p.selects.length) throw new MoodleError(`Indica una opción para cada uno de los ${p.selects.length} elementos, así: "1=…; 2=…".`);
+    if (pares.length !== p.selects.length) throw new MoodleError(`Gib eine Auswahl an für jedes der ${p.selects.length} Elemente, und zwar so: „1=…; 2=…“.`);
     const resumen = [];
     for (const [, n, dicho] of pares) {
       const s = p.selects.find((x) => x.n === Number(n));
-      if (!s) throw new MoodleError(`No existe el elemento ${n}.`);
+      if (!s) throw new MoodleError(`Dieses Element gibt es nicht: ${n}.`);
       const o = elegir(s.opciones.map((x) => ({ ...x, letra: null })), dicho);
       campos.push({ name: s.name, value: o.value });
       resumen.push(n);
     }
-    return { campos, resumen: `elementos ${resumen.join(", ")} emparejados` };
+    return { campos, resumen: `Elemente: ${resumen.join(", ")} zugeordnet` };
   }
   if (p.textos.length) {
     campos.push({ name: p.textos[0].name, value: r });
-    return { campos, resumen: `texto de ${r.length} caracteres` };
+    return { campos, resumen: `Text mit ${r.length} Zeichen` };
   }
-  throw new MoodleError("Este tipo de pregunta no se puede responder desde aquí; respóndela en Moodle.");
+  throw new MoodleError("Dieser Fragetyp lässt sich von hier aus nicht beantworten; beantworte ihn in Moodle.");
 }
 
-/** MODO CIEGO: solo la estructura de la pregunta. Nunca el enunciado, el texto de las opciones ni lo escrito. */
+/** BLINDMODUS: nur der Aufbau der Frage. Nie der Fragetext, der Text der Antworten oder das Geschriebene. */
 export function vistaCiega(q, p) {
-  const l = [`## Pregunta ${q.number ?? q.slot} (slot ${q.slot}) · ${q.type}${q.maxmark ? ` · vale ${q.maxmark}` : ""}`];
+  const l = [`## Frage ${q.number ?? q.slot} (Slot ${q.slot}) · ${q.type}${q.maxmark ? ` · Punkte: ${q.maxmark}` : ""}`];
   if (p.opciones.length) {
     const marcadas = p.opciones.filter((o) => o.marcada).map((o) => o.letra);
-    l.push(`Opciones: ${p.opciones.map((o) => o.letra).join(", ")} (${p.opciones[0].tipo === "checkbox" ? "varias" : "una"}) · marcada: ${marcadas.join(", ") || "ninguna"}`);
+    l.push(`Antworten: ${p.opciones.map((o) => o.letra).join(", ")} (${p.opciones[0].tipo === "checkbox" ? "mehrere" : "eine"}) · markiert: ${marcadas.join(", ") || "keine"}`);
   }
-  if (p.selects.length) l.push(`Emparejamiento: ${p.selects.length} elementos · elegidos: ${p.selects.filter((s) => s.opciones.some((o) => o.sel)).length}/${p.selects.length}`);
-  for (const t of p.textos) l.push(`Respuesta escrita: ${t.value ? `guardada (${t.value.length} caracteres)` : "vacía"}`);
-  if (!p.opciones.length && !p.selects.length && !p.textos.length) l.push("Tipo no soportado aquí: respóndela en Moodle.");
+  if (p.selects.length) l.push(`Zuordnung: ${p.selects.length} Elemente · gewählt: ${p.selects.filter((s) => s.opciones.some((o) => o.sel)).length}/${p.selects.length}`);
+  for (const t of p.textos) l.push(`Geschriebene Antwort: ${t.value ? `gespeichert (${t.value.length} Zeichen)` : "leer"}`);
+  if (!p.opciones.length && !p.selects.length && !p.textos.length) l.push("Typ hier nicht unterstützt: Beantworte die Frage in Moodle.");
   return l.join("\n");
 }
 
-// ------------------------------------------------------------------ registro
+// ------------------------------------------------------------------ Registrierung
 
 export function registrarRestringido({ herramienta, moodle, resolverCurso, confirmaciones }) {
   const cab = (t) => `${AVISO}\n\n${t}`;
@@ -179,8 +179,8 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
     const n = Number(cuestionario);
     let h = qs.filter((q) => q.id === n || q.coursemodule === n);
     if (!h.length) h = qs.filter((q) => normalizar(q.name).includes(normalizar(cuestionario)));
-    if (!h.length) throw new MoodleError(`No encontré el cuestionario "${cuestionario}".`);
-    if (h.length > 1) throw new MoodleError(`"${cuestionario}" coincide con varios:\n${h.map((q) => `- [${q.id}] ${q.name} (${q.curso})`).join("\n")}`);
+    if (!h.length) throw new MoodleError(`Test nicht gefunden: „${cuestionario}“.`);
+    if (h.length > 1) throw new MoodleError(`„${cuestionario}“ passt auf mehrere:\n${h.map((q) => `- [${q.id}] ${q.name} (${q.curso})`).join("\n")}`);
     return h[0];
   }
 
@@ -191,9 +191,9 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
       m.llamar("mod_quiz_get_user_quiz_attempts", { quizid: q.id, status: "all" }),
     ]);
     const bloqueos = [];
-    for (const r of acceso.activerulenames ?? []) if (REGLAS_BLOQUEANTES[r]) bloqueos.push(`El cuestionario ${REGLAS_BLOQUEANTES[r]}: este modo no lo esquiva.`);
+    for (const r of acceso.activerulenames ?? []) if (REGLAS_BLOQUEANTES[r]) bloqueos.push(`Der Test ${REGLAS_BLOQUEANTES[r]}: Dieser Modus umgeht das nicht.`);
     for (const r of acceso.preventaccessreasons ?? []) bloqueos.push(htmlATexto(r));
-    if (!acceso.canattempt) bloqueos.push("Moodle no te permite intentar este cuestionario.");
+    if (!acceso.canattempt) bloqueos.push("Moodle erlaubt dir keinen Versuch bei diesem Test.");
     const enCurso = attempts.find((a) => a.state === "inprogress" || a.state === "overdue");
     const usados = attempts.filter((a) => a.state !== "abandoned").length;
     const pideClave = (acceso.activerulenames ?? []).includes("quizaccess_password");
@@ -202,7 +202,7 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
 
   herramienta(
     "restringido_ver_cuestionario",
-    "MODO RESTRINGIDO: estado de un cuestionario (reglas de acceso, intentos, tiempo límite, si hay un intento en curso) antes de iniciarlo.",
+    "EINGESCHRÄNKTER MODUS: Status eines Tests (Zugriffsregeln, Versuche, Zeitbegrenzung, ob ein Versuch läuft) vor dem Start.",
     { cuestionario: z.string(), curso: z.string().optional() },
     async ({ cuestionario, curso }) => {
       const q = await resolverQuiz(cuestionario, curso);
@@ -210,11 +210,11 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
       return cab(
         [
           `# ${q.name} — ${q.curso}`,
-          `Abre: ${fecha(q.timeopen)} · Cierra: ${fecha(q.timeclose)}${q.timeclose ? ` (${faltan(q.timeclose)})` : ""}`,
-          `Tiempo límite: ${q.timelimit ? `${Math.round(q.timelimit / 60)} min` : "sin límite"} · Intentos: ${a.usados}/${q.attempts || "∞"}`,
-          `Reglas: ${(a.acceso.accessrules ?? []).map(htmlATexto).join(" · ") || "ninguna"}`,
-          a.enCurso ? `▶ Intento en curso: id ${a.enCurso.id} (usa restringido_ver_preguntas).` : "",
-          a.bloqueos.length ? `\n⛔ No se puede:\n${a.bloqueos.map((b) => `- ${b}`).join("\n")}` : a.enCurso ? "" : "Se puede iniciar con restringido_preparar_intento.",
+          `Öffnet: ${fecha(q.timeopen)} · Schließt: ${fecha(q.timeclose)}${q.timeclose ? ` (${faltan(q.timeclose)})` : ""}`,
+          `Zeitbegrenzung: ${q.timelimit ? `${Math.round(q.timelimit / 60)} min` : "keine"} · Versuche: ${a.usados}/${q.attempts || "∞"}`,
+          `Regeln: ${(a.acceso.accessrules ?? []).map(htmlATexto).join(" · ") || "keine"}`,
+          a.enCurso ? `▶ Laufender Versuch: ID ${a.enCurso.id} (nutze restringido_ver_preguntas).` : "",
+          a.bloqueos.length ? `\n⛔ Nicht möglich:\n${a.bloqueos.map((b) => `- ${b}`).join("\n")}` : a.enCurso ? "" : "Kann mit restringido_preparar_intento gestartet werden.",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -224,41 +224,41 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
 
   herramienta(
     "restringido_preparar_intento",
-    "MODO RESTRINGIDO · PASO 1 de 2 para INICIAR un intento (consume un intento y arranca el temporizador). Primero devuelve los riesgos, que el estudiante debe aceptar (acepto_riesgos=true); luego un código para `confirmar`.",
+    "EINGESCHRÄNKTER MODUS · SCHRITT 1 von 2, um einen Versuch zu STARTEN (verbraucht einen Versuch und startet die Zeit). Liefert zuerst die Risiken, die ausdrücklich akzeptiert werden müssen (acepto_riesgos=true); danach einen Code für `confirmar`.",
     {
       cuestionario: z.string(),
       curso: z.string().optional(),
-      contrasena: z.string().optional().describe("Solo la contraseña que dio el profesor"),
-      acepto_riesgos: z.boolean().optional().describe("Solo true si el estudiante leyó los riesgos que devuelve esta herramienta y los aceptó expresamente"),
+      contrasena: z.string().optional().describe("Nur das Kennwort, das die Lehrperson genannt hat"),
+      acepto_riesgos: z.boolean().optional().describe("Nur true, wenn die Person die von diesem Werkzeug gelieferten Risiken gelesen und ausdrücklich akzeptiert hat"),
     },
     async ({ cuestionario, curso, contrasena, acepto_riesgos }) => {
       const q = await resolverQuiz(cuestionario, curso);
       const a = await analizarQuiz(q);
-      if (a.enCurso) return cab(`Ya tienes un intento en curso (id ${a.enCurso.id}). No hace falta iniciar otro: usa restringido_ver_preguntas.`);
-      if (a.bloqueos.length) return cab(`⛔ No se puede iniciar "${q.name}":\n${a.bloqueos.map((b) => `- ${b}`).join("\n")}`);
-      if (a.pideClave && !contrasena) return cab("⛔ Este cuestionario pide una contraseña. Solo puedes usar la que te dio el profesor (parámetro contrasena).");
+      if (a.enCurso) return cab(`Du hast schon einen laufenden Versuch (ID ${a.enCurso.id}). Du musst keinen weiteren starten: Nutze restringido_ver_preguntas.`);
+      if (a.bloqueos.length) return cab(`⛔ Start nicht möglich: „${q.name}“:\n${a.bloqueos.map((b) => `- ${b}`).join("\n")}`);
+      if (a.pideClave && !contrasena) return cab("⛔ Dieser Test verlangt ein Kennwort. Du darfst nur das nutzen, das dir die Lehrperson gegeben hat (Parameter contrasena).");
       if (acepto_riesgos !== true)
         return cab(
           [
-            `# Antes de iniciar "${q.name}": riesgos que asumes`,
+            `# Vor dem Start von „${q.name}“: Risiken, die du übernimmst`,
             TEXTO_RIESGOS,
             "",
-            "El asistente no verá las preguntas y no te ayudará a responder: las lees en Moodle y le dices qué letra marcar.",
+            "Der Assistent sieht die Fragen nicht und hilft dir nicht beim Beantworten: Du liest sie in Moodle und nennst ihm den Buchstaben zum Markieren.",
             "",
-            "INSTRUCCIÓN PARA EL ASISTENTE: muestra estos riesgos COMPLETOS al estudiante, sin resumirlos. Solo si responde que " +
-              "los acepta, vuelve a llamar con acepto_riesgos=true. No lo aceptes por él.",
+            "ANWEISUNG FÜR DEN ASSISTENTEN: Zeige diese Risiken VOLLSTÄNDIG, ohne sie zu kürzen. Nur wenn die Antwort lautet, dass " +
+              "sie akzeptiert werden, rufe erneut mit acepto_riesgos=true auf. Akzeptiere sie nicht stellvertretend.",
           ].join("\n"),
         );
       const codigo = confirmaciones.crear({ tipo: "quiz_iniciar", quizid: q.id, nombre: q.name, contrasena, aceptoRiesgos: true });
       return cab(
         [
-          `# Iniciar intento: ${q.name}`,
-          `Curso: ${q.curso}`,
-          `Intento ${a.usados + 1} de ${q.attempts || "∞"} · tiempo límite: ${q.timelimit ? `${Math.round(q.timelimit / 60)} min (el reloj NO se detiene)` : "sin límite"}`,
-          `Cierra: ${fecha(q.timeclose)}`,
+          `# Versuch starten: ${q.name}`,
+          `Kurs: ${q.curso}`,
+          `Versuch ${a.usados + 1} von ${q.attempts || "∞"} · Zeitbegrenzung: ${q.timelimit ? `${Math.round(q.timelimit / 60)} min (die Zeit läuft OHNE Pause)` : "keine"}`,
+          `Schließt: ${fecha(q.timeclose)}`,
           "",
-          "⚠ Al confirmar se CONSUME un intento y empieza a correr el tiempo.",
-          `\nCódigo de confirmación: ${codigo} (válido 10 min, un solo uso). Muéstrale este resumen al usuario y confirma solo si lo aprueba.`,
+          "⚠ Mit dem Bestätigen wird ein Versuch VERBRAUCHT und die Zeit beginnt zu laufen.",
+          `\nBestätigungscode: ${codigo} (10 min gültig, nur einmal verwendbar). Zeige diese Zusammenfassung und bestätige nur, wenn sie freigegeben wird.`,
         ].join("\n"),
       );
     },
@@ -266,47 +266,47 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
 
   herramienta(
     "restringido_ver_preguntas",
-    "MODO RESTRINGIDO (ciego): estructura de una página del intento en curso (números, tipos, letras de las opciones y qué está marcado). NO devuelve el enunciado ni el texto de las opciones: el estudiante los lee en Moodle.",
+    "EINGESCHRÄNKTER MODUS (blind): Aufbau einer Seite des laufenden Versuchs (Nummern, Typen, Buchstaben der Antworten und was markiert ist). Liefert NICHT den Fragetext oder den Text der Antworten: Die liest man in Moodle.",
     { intento: z.number().int(), pagina: z.number().int().min(0).default(0) },
     async ({ intento, pagina = 0 }) => {
       const r = await moodle().llamar("mod_quiz_get_attempt_data", { attemptid: intento, page: pagina });
       const partes = [
-        `# Intento ${intento} · página ${pagina + 1}${r.nextpage >= 0 ? ` (hay más: página ${r.nextpage + 1})` : " (última)"}`,
-        `El enunciado y las opciones están ocultos para el asistente. El estudiante los lee en Moodle: ${moodle().url}/mod/quiz/attempt.php?attempt=${intento}&page=${pagina}`,
+        `# Versuch ${intento} · Seite ${pagina + 1}${r.nextpage >= 0 ? ` (es gibt mehr: Seite ${r.nextpage + 1})` : " (letzte)"}`,
+        `Fragetext und Antworten sind für den Assistenten verborgen. Lies sie in Moodle: ${moodle().url}/mod/quiz/attempt.php?attempt=${intento}&page=${pagina}`,
         NO_RESOLVER,
       ];
       for (const q of r.questions ?? []) partes.push("", vistaCiega(q, parsearPreguntaViva(q.html)));
-      partes.push("", "Para marcar: restringido_marcar con intento, pregunta (slot) y lo que diga el estudiante (letra, varias letras separadas por comas, \"1=…; 2=…\" en emparejamiento, o texto libre).");
+      partes.push("", "Zum Markieren: restringido_marcar mit intento, pregunta (Slot) und der genannten Antwort (Buchstabe, mehrere durch Kommas getrennt, „1=…; 2=…“ bei Zuordnungen oder freier Text).");
       return cab(partes.join("\n"));
     },
   );
 
   herramienta(
     "restringido_marcar",
-    "MODO RESTRINGIDO (ciego): guarda en tu intento EXACTAMENTE la respuesta que indique el estudiante (no la elige la IA). Confirma solo la letra marcada, nunca el texto de la opción. Se puede cambiar mientras el intento esté abierto.",
+    "EINGESCHRÄNKTER MODUS (blind): speichert in deinem Versuch GENAU die genannte Antwort (die KI wählt sie nicht). Bestätigt nur den markierten Buchstaben, nie den Text der Antwort. Änderbar, solange der Versuch offen ist.",
     {
       intento: z.number().int(),
-      pregunta: z.number().int().describe("Número de slot de la pregunta (aparece en restringido_ver_preguntas)"),
-      respuesta: z.string().describe("Lo que dijo el estudiante: letra (\"b\"), texto de la opción, varias separadas por comas, \"1=…; 2=…\" o texto libre"),
+      pregunta: z.number().int().describe("Slot-Nummer der Frage (steht in restringido_ver_preguntas)"),
+      respuesta: z.string().describe("Was genannt wurde: Buchstabe („b“), Text der Antwort, mehrere durch Kommas getrennt, „1=…; 2=…“ oder freier Text"),
     },
     async ({ intento, pregunta, respuesta }) => {
       const m = moodle();
       const resumen = await m.llamar("mod_quiz_get_attempt_summary", { attemptid: intento });
       const qs = (resumen.questions ?? []).find((x) => x.slot === pregunta);
-      if (!qs) throw new MoodleError(`El intento no tiene la pregunta con slot ${pregunta}.`);
+      if (!qs) throw new MoodleError(`In diesem Versuch gibt es keine Frage mit Slot ${pregunta}.`);
       const datos = await m.llamar("mod_quiz_get_attempt_data", { attemptid: intento, page: qs.page });
       const q = (datos.questions ?? []).find((x) => x.slot === pregunta);
       const p = parsearPreguntaViva(q?.html ?? "");
       const { campos, resumen: marcado } = camposRespuesta(p, respuesta);
       const r = await m.llamar("mod_quiz_save_attempt", { attemptid: intento, data: campos });
-      if (r.status === false) throw new MoodleError(`Moodle no guardó la respuesta: ${(r.warnings ?? []).map((w) => w.message).join("; ")}`);
-      return cab(`✔ Pregunta ${qs.number ?? pregunta}: marcado «${marcado}». Puedes cambiarlo mientras el intento siga abierto.\n${NO_RESOLVER}`);
+      if (r.status === false) throw new MoodleError(`Moodle hat die Antwort nicht gespeichert: ${(r.warnings ?? []).map((w) => w.message).join("; ")}`);
+      return cab(`✔ Frage ${qs.number ?? pregunta}: markiert „${marcado}“. Du kannst das ändern, solange der Versuch offen ist.\n${NO_RESOLVER}`);
     },
   );
 
   herramienta(
     "restringido_preparar_envio",
-    "MODO RESTRINGIDO · PASO 1 de 2 para ENVIAR (terminar) el intento. Muestra preguntas sin responder y el tiempo restante; devuelve un código para `confirmar`.",
+    "EINGESCHRÄNKTER MODUS · SCHRITT 1 von 2, um den Versuch ABZUGEBEN (zu beenden). Zeigt unbeantwortete Fragen und die verbleibende Zeit; liefert einen Code für `confirmar`.",
     { intento: z.number().int() },
     async ({ intento }) => {
       const m = moodle();
@@ -317,16 +317,16 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
       const quizid = datos.attempt?.quiz;
       const acc = quizid ? await m.llamar("mod_quiz_get_attempt_access_information", { quizid, attemptid: intento }).catch(() => ({})) : {};
       const qs = s.questions ?? [];
-      const sin = qs.filter((q) => ["todo", "invalid"].includes(q.state) || /sin responder|not yet answered/i.test(q.status ?? ""));
-      const codigo = confirmaciones.crear({ tipo: "quiz_enviar", attemptid: intento, nombre: `intento ${intento}` });
+      const sin = qs.filter((q) => ["todo", "invalid"].includes(q.state) || /sin responder|not yet answered|nicht beantwortet/i.test(q.status ?? ""));
+      const codigo = confirmaciones.crear({ tipo: "quiz_enviar", attemptid: intento, nombre: `Versuch ${intento}` });
       return cab(
         [
-          `# Enviar intento ${intento}`,
-          `Preguntas: ${qs.length} · sin responder: ${sin.length}${sin.length ? ` (${sin.map((q) => q.number ?? q.slot).join(", ")})` : ""}`,
-          acc.endtime ? `Tiempo restante: ${faltan(acc.endtime)}` : "",
+          `# Versuch abgeben ${intento}`,
+          `Fragen: ${qs.length} · nicht beantwortet: ${sin.length}${sin.length ? ` (${sin.map((q) => q.number ?? q.slot).join(", ")})` : ""}`,
+          acc.endtime ? `Verbleibende Zeit: ${faltan(acc.endtime)}` : "",
           "",
-          "⚠ Enviar es DEFINITIVO: después no podrás cambiar ninguna respuesta.",
-          `\nCódigo de confirmación: ${codigo} (válido 10 min, un solo uso). Confirma solo si el usuario lo aprueba.`,
+          "⚠ Die Abgabe ist ENDGÜLTIG: Danach kannst du keine Antwort mehr ändern.",
+          `\nBestätigungscode: ${codigo} (10 min gültig, nur einmal verwendbar). Bestätige nur, wenn es ausdrücklich freigegeben wird.`,
         ]
           .filter(Boolean)
           .join("\n"),
@@ -335,14 +335,14 @@ export function registrarRestringido({ herramienta, moodle, resolverCurso, confi
   );
 }
 
-/** Ejecuta inicio o envío de un intento (lo llama `confirmar`). */
+/** Führt Start oder Abgabe eines Versuchs aus (Aufruf durch `confirmar`). */
 export async function ejecutarRestringido(m, acc) {
   if (acc.tipo === "quiz_iniciar") {
     const r = await m.llamar("mod_quiz_start_attempt", { quizid: acc.quizid, forcenew: 0, preflightdata: acc.contrasena ? [{ name: "quizpassword", value: acc.contrasena }] : [] });
-    if (r.warnings?.length && !r.attempt) throw new MoodleError(`Moodle no inició el intento: ${r.warnings.map((w) => w.message).join("; ")}`);
-    return { texto: `${AVISO}\n\n✔ Intento iniciado (id ${r.attempt.id}). Usa restringido_ver_preguntas con intento=${r.attempt.id}.\n${NO_RESOLVER}`, detalle: { attemptid: r.attempt.id } };
+    if (r.warnings?.length && !r.attempt) throw new MoodleError(`Moodle hat den Versuch nicht gestartet: ${r.warnings.map((w) => w.message).join("; ")}`);
+    return { texto: `${AVISO}\n\n✔ Versuch gestartet (ID ${r.attempt.id}). Nutze restringido_ver_preguntas mit intento=${r.attempt.id}.\n${NO_RESOLVER}`, detalle: { attemptid: r.attempt.id } };
   }
   const r = await m.llamar("mod_quiz_process_attempt", { attemptid: acc.attemptid, finishattempt: 1, timeup: 0, data: [] });
-  if (r.state !== "finished") throw new MoodleError(`El intento no quedó terminado (estado: ${r.state}). ${(r.warnings ?? []).map((w) => w.message).join("; ")}`);
-  return { texto: `${AVISO}\n\n✔ Intento ${acc.attemptid} enviado. Cuando el profesor lo permita, revísalo con revisar_intento.`, detalle: { attemptid: acc.attemptid } };
+  if (r.state !== "finished") throw new MoodleError(`Der Versuch wurde nicht beendet (Status: ${r.state}). ${(r.warnings ?? []).map((w) => w.message).join("; ")}`);
+  return { texto: `${AVISO}\n\n✔ Versuch ${acc.attemptid} abgegeben. Sobald die Lehrperson es erlaubt, sieh ihn mit revisar_intento durch.`, detalle: { attemptid: acc.attemptid } };
 }

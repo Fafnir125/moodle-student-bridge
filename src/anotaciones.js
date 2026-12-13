@@ -1,75 +1,75 @@
 /**
- * Anotaciones MCP de cada herramienta: título legible y si lee o modifica algo.
+ * MCP-Anmerkungen zu jedem Werkzeug: lesbarer Titel und ob es etwas liest oder verändert.
  *
- * - `readOnlyHint: true`: no cambia nada en Moodle ni en el equipo. Las `preparar_*` también lo son: solo
- *   devuelven una vista previa y un código; el cambio real lo hace `confirmar`.
- * - `destructiveHint`: solo cuenta cuando `readOnlyHint` es false. true = puede borrar o sobrescribir algo.
+ * - `readOnlyHint: true`: ändert weder in Moodle noch auf dem Gerät etwas. Das gilt auch für `preparar_*`: Sie
+ *   liefern nur eine Vorschau und einen Code; die eigentliche Änderung macht `confirmar`.
+ * - `destructiveHint`: zählt nur, wenn `readOnlyHint` false ist. true = kann etwas löschen oder überschreiben.
  *
- * El directorio de Claude exige `title` y `readOnlyHint` o `destructiveHint` en todas las herramientas
- * (test/anotaciones.test.js lo comprueba).
+ * Das Claude-Verzeichnis verlangt `title` und `readOnlyHint` oder `destructiveHint` bei allen Werkzeugen
+ * (test/anotaciones.test.js prüft das).
  */
 const LECTURA = { readOnlyHint: true };
 const CAMBIA = { readOnlyHint: false, destructiveHint: false };
 const DESTRUYE = { readOnlyHint: false, destructiveHint: true };
 
 export const ANOTACIONES = {
-  // Lectura
-  quien_soy: { title: "Quién soy en Moodle", ...LECTURA },
-  listar_cursos: { title: "Mis cursos", ...LECTURA },
-  proximos_vencimientos: { title: "Próximos vencimientos", ...LECTURA },
-  resumen_semanal: { title: "Resumen de la semana", ...LECTURA },
-  notificaciones: { title: "Notificaciones", ...LECTURA },
-  mensajes: { title: "Mensajes", ...LECTURA },
-  anuncios: { title: "Anuncios del curso", ...LECTURA },
-  ver_discusion: { title: "Ver discusión del foro", ...LECTURA },
-  cuestionarios: { title: "Cuestionarios", ...LECTURA },
-  listar_tareas: { title: "Tareas del curso", ...LECTURA },
-  ver_tarea: { title: "Ver tarea", ...LECTURA },
-  ver_curso: { title: "Ver curso", ...LECTURA },
-  leer_archivo: { title: "Leer archivo", ...LECTURA },
-  calificaciones: { title: "Calificaciones", ...LECTURA },
-  participantes: { title: "Participantes", ...LECTURA },
-  mis_grupos: { title: "Mis grupos", ...LECTURA },
-  estado_conexion: { title: "Estado de la conexión", ...LECTURA },
-  revisar_intento: { title: "Revisar intento", ...LECTURA },
-  ver_actividad: { title: "Ver actividad", ...LECTURA },
-  novedades: { title: "Novedades", ...LECTURA },
-  buscar: { title: "Buscar en Moodle", ...LECTURA },
-  calendario: { title: "Calendario", ...LECTURA },
-  resumen_notas: { title: "Resumen de notas", ...LECTURA },
-  trabajos_atrasados: { title: "Trabajos atrasados", ...LECTURA },
-  ver_conversacion: { title: "Ver conversación", ...LECTURA },
-  archivos_privados: { title: "Mis archivos privados", ...LECTURA },
-  asistencia: { title: "Asistencia", ...LECTURA },
-  historial_acciones: { title: "Historial de acciones", ...LECTURA },
-  sitios: { title: "Sitios Moodle", ...LECTURA },
-  conectar_moodle: { title: "Conectar Moodle", ...LECTURA },
+  // Lesen
+  quien_soy: { title: "Wer bin ich in Moodle", ...LECTURA },
+  listar_cursos: { title: "Meine Kurse", ...LECTURA },
+  proximos_vencimientos: { title: "Nächste Fristen", ...LECTURA },
+  resumen_semanal: { title: "Wochenübersicht", ...LECTURA },
+  notificaciones: { title: "Benachrichtigungen", ...LECTURA },
+  mensajes: { title: "Mitteilungen", ...LECTURA },
+  anuncios: { title: "Ankündigungen im Kurs", ...LECTURA },
+  ver_discusion: { title: "Forumsdiskussion ansehen", ...LECTURA },
+  cuestionarios: { title: "Tests", ...LECTURA },
+  listar_tareas: { title: "Aufgaben im Kurs", ...LECTURA },
+  ver_tarea: { title: "Aufgabe ansehen", ...LECTURA },
+  ver_curso: { title: "Kurs ansehen", ...LECTURA },
+  leer_archivo: { title: "Datei lesen", ...LECTURA },
+  calificaciones: { title: "Bewertungen", ...LECTURA },
+  participantes: { title: "Teilnehmer/innen", ...LECTURA },
+  mis_grupos: { title: "Meine Gruppen", ...LECTURA },
+  estado_conexion: { title: "Verbindungsstatus", ...LECTURA },
+  revisar_intento: { title: "Testversuch durchsehen", ...LECTURA },
+  ver_actividad: { title: "Aktivität ansehen", ...LECTURA },
+  novedades: { title: "Neuigkeiten", ...LECTURA },
+  buscar: { title: "In Moodle suchen", ...LECTURA },
+  calendario: { title: "Kalender", ...LECTURA },
+  resumen_notas: { title: "Notenübersicht", ...LECTURA },
+  trabajos_atrasados: { title: "Überfällige Arbeiten", ...LECTURA },
+  ver_conversacion: { title: "Unterhaltung ansehen", ...LECTURA },
+  archivos_privados: { title: "Meine Dateien", ...LECTURA },
+  asistencia: { title: "Anwesenheit", ...LECTURA },
+  historial_acciones: { title: "Aktionsverlauf", ...LECTURA },
+  sitios: { title: "Moodle-Seiten", ...LECTURA },
+  conectar_moodle: { title: "Moodle verbinden", ...LECTURA },
 
-  // No tocan Moodle, pero cambian algo local (archivos descargados, sitio activo)
-  descargar_materiales: { title: "Descargar materiales", ...CAMBIA },
-  cambiar_sitio: { title: "Cambiar de sitio Moodle", ...CAMBIA },
+  // Ändern nichts in Moodle, aber etwas lokal (heruntergeladene Dateien, aktive Seite)
+  descargar_materiales: { title: "Materialien herunterladen", ...CAMBIA },
+  cambiar_sitio: { title: "Moodle-Seite wechseln", ...CAMBIA },
 
-  // Escritura en dos pasos: preparar_* (vista previa) y confirmar (ejecuta)
-  preparar_entrega: { title: "Preparar entrega", ...LECTURA },
-  preparar_borrado_entrega: { title: "Preparar borrado de entrega", ...LECTURA },
-  preparar_mensaje: { title: "Preparar mensaje", ...LECTURA },
-  preparar_publicacion_foro: { title: "Preparar publicación en foro", ...LECTURA },
-  preparar_edicion_foro: { title: "Preparar edición en foro", ...LECTURA },
-  preparar_borrado_foro: { title: "Preparar borrado en foro", ...LECTURA },
-  preparar_asistencia: { title: "Preparar marcar asistencia", ...LECTURA },
-  confirmar: { title: "Confirmar acción en Moodle", ...DESTRUYE },
+  // Schreiben in zwei Schritten: preparar_* (Vorschau) und confirmar (führt aus)
+  preparar_entrega: { title: "Abgabe vorbereiten", ...LECTURA },
+  preparar_borrado_entrega: { title: "Löschen der Abgabe vorbereiten", ...LECTURA },
+  preparar_mensaje: { title: "Mitteilung vorbereiten", ...LECTURA },
+  preparar_publicacion_foro: { title: "Forumsbeitrag vorbereiten", ...LECTURA },
+  preparar_edicion_foro: { title: "Bearbeiten im Forum vorbereiten", ...LECTURA },
+  preparar_borrado_foro: { title: "Löschen im Forum vorbereiten", ...LECTURA },
+  preparar_asistencia: { title: "Anwesenheit erfassen vorbereiten", ...LECTURA },
+  confirmar: { title: "Aktion in Moodle bestätigen", ...DESTRUYE },
 
-  // Modo restringido (solo desarrollo y demostración)
-  restringido_ver_cuestionario: { title: "Ver cuestionario (restringido)", ...LECTURA },
-  restringido_preparar_intento: { title: "Preparar intento (restringido)", ...LECTURA },
-  restringido_ver_preguntas: { title: "Ver estructura del intento (restringido)", ...LECTURA },
-  restringido_marcar: { title: "Marcar respuesta (restringido)", ...DESTRUYE },
-  restringido_preparar_envio: { title: "Preparar envío del intento (restringido)", ...LECTURA },
+  // Eingeschränkter Modus (nur Entwicklung und Vorführung)
+  restringido_ver_cuestionario: { title: "Test ansehen (eingeschränkt)", ...LECTURA },
+  restringido_preparar_intento: { title: "Versuch vorbereiten (eingeschränkt)", ...LECTURA },
+  restringido_ver_preguntas: { title: "Aufbau des Versuchs ansehen (eingeschränkt)", ...LECTURA },
+  restringido_marcar: { title: "Antwort markieren (eingeschränkt)", ...DESTRUYE },
+  restringido_preparar_envio: { title: "Abgabe des Versuchs vorbereiten (eingeschränkt)", ...LECTURA },
 };
 
-/** Anotaciones de una herramienta; lanza si falta, para que no se publique una herramienta sin ellas. */
+/** Anmerkungen eines Werkzeugs; wirft einen Fehler, wenn sie fehlen, damit keins ohne sie veröffentlicht wird. */
 export function anotacionesDe(nombre) {
   const a = ANOTACIONES[nombre];
-  if (!a) throw new Error(`Falta la anotación de la herramienta "${nombre}" en src/anotaciones.js`);
+  if (!a) throw new Error(`Es fehlt die Anmerkung zum Werkzeug „${nombre}“ in src/anotaciones.js`);
   return a;
 }

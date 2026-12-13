@@ -1,26 +1,26 @@
 #!/usr/bin/env node
-// Recordatorios push al celular con ntfy (https://ntfy.sh): gratis, sin cuenta.
+// Push-Erinnerungen aufs Handy mit ntfy (https://ntfy.sh): kostenlos, ohne Konto.
 //
-// Pensado para ejecutarse cada hora (GitHub Actions, Programador de tareas de Windows, cron…).
-// No guarda estado: avisa cuando una entrega cae dentro de la "ventana" de cada aviso.
-// Ej. con RECORDAR_HORAS=24,3 y ejecución cada 60 min, avisa una vez ~24 h antes y otra ~3 h antes.
+// Gedacht für eine stündliche Ausführung (GitHub Actions, Windows-Aufgabenplanung, cron …).
+// Speichert keinen Stand: Es meldet sich, wenn eine Frist ins „Fenster“ einer Erinnerung fällt.
+// Beispiel: Mit RECORDAR_HORAS=24,3 und Ausführung alle 60 min kommt eine Meldung ~24 h und eine ~3 h vorher.
 //
-// Uso:
-//   node src/recordar.js                 revisa y envía avisos
-//   node src/recordar.js --resumen       envía el resumen del día (programarlo 1 vez al día)
-//   node src/recordar.js --prueba        no envía nada: muestra lo que enviaría
+// Nutzung:
+//   node src/recordar.js                 prüft und sendet Erinnerungen
+//   node src/recordar.js --resumen       sendet die Tagesübersicht (einmal täglich einplanen)
+//   node src/recordar.js --prueba        sendet nichts: zeigt, was gesendet würde
 //
-// Variables: MOODLE_URL, MOODLE_TOKEN, NTFY_TOPIC (obligatorias)
-//            NTFY_SERVER (por defecto https://ntfy.sh), NTFY_TOKEN (si tu servidor ntfy pide auth)
-//            RECORDAR_HORAS (por defecto "24,3"), INTERVALO_MIN (por defecto 60)
+// Variablen: MOODLE_URL, MOODLE_TOKEN, NTFY_TOPIC (Pflicht)
+//            NTFY_SERVER (Standard https://ntfy.sh), NTFY_TOKEN (falls dein ntfy-Server eine Anmeldung verlangt)
+//            RECORDAR_HORAS (Standard "24,3"), INTERVALO_MIN (Standard 60)
 
 import { Moodle, cargarEnv, faltan, fecha } from "./moodle.js";
 import { nombreEvento, pendiente } from "./resumen.js";
 import { limpiarSecretos } from "./seguridad.js";
 
 /**
- * Qué avisos tocan en esta ejecución. Función pura (sin red) para poder probarla.
- * Un aviso de H horas se dispara si la entrega vence dentro de (H - intervalo, H].
+ * Welche Erinnerungen in diesem Durchlauf fällig sind. Reine Funktion (ohne Netz), damit sie testbar ist.
+ * Eine Erinnerung von H Stunden wird ausgelöst, wenn die Frist innerhalb von (H - Intervall, H] liegt.
  */
 export function avisosPendientes(eventos, { ahora, horas, intervaloMin }) {
   const intervalo = intervaloMin * 60;
@@ -38,33 +38,33 @@ export function avisosPendientes(eventos, { ahora, horas, intervaloMin }) {
   return avisos;
 }
 
-/** Notificaciones de Moodle nuevas desde la última ejecución que valen un push (notas, retroalimentación). */
+/** Neue Moodle-Benachrichtigungen seit dem letzten Durchlauf, die einen Push wert sind (Noten, Feedback). */
 export function notificacionesNuevas(notifs, { ahora, intervaloMin }) {
   const desde = ahora - intervaloMin * 60;
   return notifs.filter(
-    (n) => n.timecreated > desde && !n.read && /calificaci|retroaliment|feedback|grade|calificad/i.test(`${n.subject} ${n.eventtype ?? ""} ${n.component ?? ""}`),
+    (n) => n.timecreated > desde && !n.read && /bewert|benotet|rückmeldung|calificaci|retroaliment|feedback|grade|calificad/i.test(`${n.subject} ${n.eventtype ?? ""} ${n.component ?? ""}`),
   );
 }
 
-/** Clases con asistencia que empiezan antes de la próxima ejecución (las ventanas de marcado son cortas). */
+/** Termine mit Anwesenheit, die vor dem nächsten Durchlauf beginnen (die Zeitfenster zum Erfassen sind kurz). */
 export function clasesPorEmpezar(eventos, { ahora, intervaloMin }) {
   const hasta = ahora + intervaloMin * 60;
   return eventos.filter((e) => (e.eventtype === "attendance" || e.modulename === "attendance") && e.timestart > ahora && e.timestart <= hasta);
 }
 
-// En GitHub Actions los registros de un repo público los puede ver cualquiera:
-// ahí nunca se imprime el contenido de los avisos (nombres de tareas, cursos, notas).
+// In GitHub Actions kann jeder die Protokolle eines öffentlichen Repos lesen:
+// Dort wird der Inhalt der Meldungen nie ausgegeben (Namen von Aufgaben, Kurse, Noten).
 const LOGS_PUBLICOS = process.env.GITHUB_ACTIONS === "true";
 
 async function enviar({ titulo, mensaje, url, prioridad = 3, etiquetas = [] }, prueba) {
   if (prueba) {
-    if (LOGS_PUBLICOS) console.log("[prueba] aviso generado (contenido oculto porque los registros de Actions pueden ser públicos)");
-    else console.log(`[prueba] ${titulo}\n${mensaje}${url ? `\n→ ${url}` : ""}\n`);
+    if (LOGS_PUBLICOS) console.log("[Probe] Meldung erzeugt (Inhalt verborgen, weil Actions-Protokolle öffentlich sein können)");
+    else console.log(`[Probe] ${titulo}\n${mensaje}${url ? `\n→ ${url}` : ""}\n`);
     return;
   }
   const servidor = (process.env.NTFY_SERVER || "https://ntfy.sh").replace(/\/+$/, "");
   const headers = {
-    // Las cabeceras HTTP solo admiten ASCII: ntfy acepta el título codificado en RFC 2047.
+    // HTTP-Kopfzeilen erlauben nur ASCII: ntfy nimmt den Titel nach RFC 2047 kodiert an.
     Title: `=?UTF-8?B?${Buffer.from(titulo).toString("base64")}?=`,
     Priority: String(prioridad),
   };
@@ -72,7 +72,7 @@ async function enviar({ titulo, mensaje, url, prioridad = 3, etiquetas = [] }, p
   if (url) headers.Click = url;
   if (process.env.NTFY_TOKEN) headers.Authorization = `Bearer ${process.env.NTFY_TOKEN}`;
   const res = await fetch(`${servidor}/${encodeURIComponent(process.env.NTFY_TOPIC)}`, { method: "POST", headers, body: mensaje });
-  if (!res.ok) throw new Error(`ntfy respondió HTTP ${res.status}${LOGS_PUBLICOS ? "" : `: ${await res.text()}`}`);
+  if (!res.ok) throw new Error(`ntfy antwortete mit HTTP ${res.status}${LOGS_PUBLICOS ? "" : `: ${await res.text()}`}`);
 }
 
 async function main() {
@@ -80,7 +80,7 @@ async function main() {
   const args = new Set(process.argv.slice(2));
   const prueba = args.has("--prueba");
   if (!prueba && !process.env.NTFY_TOPIC) {
-    console.error("Falta NTFY_TOPIC. Elige un nombre de tema largo y difícil de adivinar (ej. moodle-ana-8f3k2q9z) y suscríbete a él en la app ntfy.");
+    console.error("Es fehlt NTFY_TOPIC. Wähle einen langen, schwer zu erratenden Themennamen (z. B. moodle-ana-8f3k2q9z) und abonniere ihn in der ntfy-App.");
     process.exit(1);
   }
   const m = new Moodle({ url: process.env.MOODLE_URL, token: process.env.MOODLE_TOKEN });
@@ -92,8 +92,8 @@ async function main() {
     const lineas = eventos.map((e) => `${e.timesort - ahora < 36 * 3600 ? "🔴" : "•"} ${nombreEvento(e)} — ${faltan(e.timesort)}`);
     await enviar(
       {
-        titulo: eventos.length ? `📚 ${eventos.length} entregas esta semana${hoy.length ? ` (${hoy.length} urgentes)` : ""}` : "📚 Nada pendiente esta semana",
-        mensaje: lineas.join("\n") || "Disfruta el día 🎉",
+        titulo: eventos.length ? `📚 ${eventos.length} Abgaben diese Woche${hoy.length ? ` (${hoy.length} dringend)` : ""}` : "📚 Diese Woche steht nichts an",
+        mensaje: lineas.join("\n") || "Genieße den Tag 🎉",
         url: `${m.url}/my/`,
         prioridad: hoy.length ? 4 : 2,
         etiquetas: ["books"],
@@ -112,7 +112,7 @@ async function main() {
     await enviar(
       {
         titulo: `⏰ ${nombreEvento(e)} — ${faltan(e.timesort)}`,
-        mensaje: `${e.course?.fullname ?? ""}\nVence: ${fecha(e.timesort)}\n${e.action?.name ?? ""}`.trim(),
+        mensaje: `${e.course?.fullname ?? ""}\nFällig: ${fecha(e.timesort)}\n${e.action?.name ?? ""}`.trim(),
         url: e.url,
         prioridad: h <= 3 ? 5 : 4,
         etiquetas: [h <= 3 ? "rotating_light" : "alarm_clock"],
@@ -137,10 +137,10 @@ async function main() {
     });
     clases = clasesPorEmpezar(r.events ?? [], { ahora, intervaloMin });
     for (const e of clases) {
-      const hora = new Date(e.timestart * 1000).toLocaleTimeString("es", { timeZone: process.env.MOODLE_TZ || undefined, hour: "2-digit", minute: "2-digit" });
+      const hora = new Date(e.timestart * 1000).toLocaleTimeString("de", { timeZone: process.env.MOODLE_TZ || undefined, hour: "2-digit", minute: "2-digit" });
       await enviar(
         {
-          titulo: `📍 Clase a las ${hora}: marca tu asistencia`,
+          titulo: `📍 Unterricht um ${hora}: Erfasse deine Anwesenheit`,
           mensaje: `${porId.get(e.courseid)?.fullname ?? ""}\n${e.name}${e.timeduration ? ` · ${Math.round(e.timeduration / 60)} min` : ""}`.trim(),
           url: `${m.url}/course/view.php?id=${e.courseid}`,
           prioridad: 4,
@@ -151,12 +151,12 @@ async function main() {
     }
   }
 
-  console.log(`${new Date().toISOString()} · ${avisos.length} recordatorios, ${nuevas.length} notificaciones, ${clases.length} clases${prueba ? " (prueba)" : ""}`);
+  console.log(`${new Date().toISOString()} · ${avisos.length} Erinnerungen, ${nuevas.length} Benachrichtigungen, ${clases.length} Termine${prueba ? " (Probe)" : ""}`);
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop())) {
   main().catch((e) => {
-    console.error(limpiarSecretos(`Error: ${e.message}`, [process.env.MOODLE_TOKEN, process.env.NTFY_TOKEN, process.env.NTFY_TOPIC]));
+    console.error(limpiarSecretos(`Fehler: ${e.message}`, [process.env.MOODLE_TOKEN, process.env.NTFY_TOKEN, process.env.NTFY_TOPIC]));
     process.exit(1);
   });
 }

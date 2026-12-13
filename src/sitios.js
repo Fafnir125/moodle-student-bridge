@@ -1,9 +1,9 @@
-// Varios Moodle a la vez (p. ej. universidad e instituto). Un sitio activo por vez.
+// Mehrere Moodles gleichzeitig (z. B. Universität und Institut). Immer eine Seite ist aktiv.
 //
-// En el .env (o variables de entorno):
-//   MOODLE_URL / MOODLE_TOKEN / MOODLE_NOMBRE           → sitio principal (nombre por defecto "principal")
-//   MOODLE_URL_<X> / MOODLE_TOKEN_<X> / MOODLE_NOMBRE_<X> → sitios adicionales (nombre por defecto <x>)
-//   MOODLE_SITIO                                          → nombre del sitio activo al arrancar (opcional)
+// In der .env (oder in Umgebungsvariablen):
+//   MOODLE_URL / MOODLE_TOKEN / MOODLE_NOMBRE           → Hauptseite (Standardname „principal“)
+//   MOODLE_URL_<X> / MOODLE_TOKEN_<X> / MOODLE_NOMBRE_<X> → weitere Seiten (Standardname <x>)
+//   MOODLE_SITIO                                          → Name der beim Start aktiven Seite (optional)
 
 import { Moodle, MoodleError, normalizar } from "./moodle.js";
 
@@ -18,7 +18,7 @@ export function leerSitios(env = process.env) {
   }
   const nombres = sitios.map((s) => normalizar(s.nombre));
   const repetido = nombres.find((n, i) => nombres.indexOf(n) !== i);
-  if (repetido) throw new MoodleError(`Hay dos sitios Moodle con el nombre "${repetido}". Usa MOODLE_NOMBRE_<X> distintos.`, "config");
+  if (repetido) throw new MoodleError(`Es gibt zwei Moodle-Seiten mit dem Namen „${repetido}“. Nutze verschiedene MOODLE_NOMBRE_<X>.`, "config");
   return sitios;
 }
 
@@ -36,13 +36,13 @@ export class Sitios {
   buscar(nombre) {
     const q = normalizar(String(nombre ?? ""));
     const s = this.lista.find((x) => normalizar(x.nombre) === q) ?? this.lista.find((x) => normalizar(x.nombre).includes(q));
-    if (!s) throw new MoodleError(`No hay un sitio llamado "${nombre}". Sitios: ${this.lista.map((x) => x.nombre).join(", ") || "ninguno"}.`);
+    if (!s) throw new MoodleError(`Es gibt keine Seite namens „${nombre}“. Seiten: ${this.lista.map((x) => x.nombre).join(", ") || "keine"}.`);
     return s;
   }
 
-  /** Cliente del sitio activo (se crea la primera vez). */
+  /** Client der aktiven Seite (wird beim ersten Mal erzeugt). */
   actual() {
-    if (!this.activo) return new Moodle({ url: undefined, token: undefined }); // lanza el error de configuración
+    if (!this.activo) return new Moodle({ url: undefined, token: undefined }); // wirft den Konfigurationsfehler
     if (!this.instancias.has(this.activo)) {
       const s = this.buscar(this.activo);
       this.instancias.set(this.activo, new Moodle({ url: s.url, token: s.token, escritura: this.escritura, restringido: this.restringido }));
@@ -59,7 +59,7 @@ export class Sitios {
     return s;
   }
 
-  /** Cambia el token de un sitio en caliente (p. ej. renovado desde la página Conectar Moodle). */
+  /** Tauscht das Token einer Seite im laufenden Betrieb (z. B. erneuert über die Seite „Moodle verbinden“). */
   cambiarToken(nombre, token) {
     const s = this.buscar(nombre);
     if (s.token) this.anteriores.push(s.token);
@@ -69,7 +69,7 @@ export class Sitios {
     return s;
   }
 
-  /** Todos los tokens (actuales y anteriores), para ocultarlos de cualquier salida. */
+  /** Alle Tokens (aktuelle und frühere), um sie aus jeder Ausgabe zu entfernen. */
   tokens() {
     return [...this.lista.map((s) => s.token), ...this.anteriores].filter(Boolean);
   }

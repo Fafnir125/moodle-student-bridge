@@ -16,18 +16,18 @@ const fetchReal = globalThis.fetch;
 const md5 = (s) => createHash("md5").update(s).digest("hex");
 const enlaceDe = (siteurl, passport, token) => `moodlemobile://token=${Buffer.from(`${md5(siteurl + passport)}:::${token}`).toString("base64")}`;
 
-test("decodificarLaunch: firma de Moodle, formatos aceptados y rechazos", () => {
+test("decodificarLaunch: Moodle-Signatur, akzeptierte Formate und Ablehnungen", () => {
   const tok = "a".repeat(32);
   const e = enlaceDe("https://m.edu", "abc123", tok);
   assert.equal(decodificarLaunch(e, { siteurl: "https://m.edu", passport: "abc123" }), tok);
   assert.equal(decodificarLaunch(e.replace("moodlemobile://token=", "")), tok, "solo el base64");
   assert.equal(decodificarLaunch(`  ${tok.toUpperCase()}  `), tok, "el token directo");
-  assert.throws(() => decodificarLaunch(e, { siteurl: "https://m.edu", passport: "otro" }), /no corresponde/);
-  assert.throws(() => decodificarLaunch("hola"), /no parece/i);
+  assert.throws(() => decodificarLaunch(e, { siteurl: "https://m.edu", passport: "otro" }), /gehört nicht zu dieser Anmeldung/);
+  assert.throws(() => decodificarLaunch("hola"), /sieht nicht nach/i);
   assert.match(enlaceLaunch("https://m.edu/", "p1"), /^https:\/\/m\.edu\/admin\/tool\/mobile\/launch\.php\?service=moodle_mobile_app&passport=p1&urlscheme=moodlemobile$/);
 });
 
-test("persistencia en Render: actualiza la variable y lanza un redeploy", async () => {
+test("Speichern in Render: aktualisiert die Variable und startet ein neues Deployment", async () => {
   const llamadas = [];
   globalThis.fetch = async (url, init) => {
     llamadas.push({ url: String(url), metodo: init.method, auth: init.headers.Authorization, cuerpo: init.body });
@@ -36,7 +36,7 @@ test("persistencia en Render: actualiza la variable y lanza un redeploy", async 
   const p = crearPersistencia({ RENDER_API_KEY: "rnd_x", RENDER_SERVICE_ID: "srv-1" });
   assert.equal(p.tipo, "render");
   const msg = await p.guardar(claveToken(""), "b".repeat(32));
-  assert.match(msg, /redesplegando/);
+  assert.match(msg, /neu bereitgestellt/);
   assert.deepEqual(llamadas.map((l) => [l.metodo, l.url]), [
     ["PUT", "https://api.render.com/v1/services/srv-1/env-vars/MOODLE_TOKEN"],
     ["POST", "https://api.render.com/v1/services/srv-1/deploys"],
@@ -47,17 +47,17 @@ test("persistencia en Render: actualiza la variable y lanza un redeploy", async 
   globalThis.fetch = fetchReal;
 });
 
-test("persistencia en archivo y en memoria", async () => {
+test("Speichern in Datei und im Arbeitsspeicher", async () => {
   const dir = await mkdtemp(join(tmpdir(), "msb-datos-"));
   const a = crearPersistencia({ MOODLE_DATOS: dir });
   await a.guardar("MOODLE_TOKEN", "c".repeat(32));
   assert.deepEqual(await a.cargar(), { MOODLE_TOKEN: "c".repeat(32) });
   const m = crearPersistencia({});
   assert.equal(m.tipo, "memoria");
-  assert.match(await m.guardar("MOODLE_TOKEN", "x"), /Solo en memoria/);
+  assert.match(await m.guardar("MOODLE_TOKEN", "x"), /Nur im Arbeitsspeicher/);
 });
 
-test("Sitios.cambiarToken: cliente nuevo y el token viejo se sigue ocultando", () => {
+test("Sitios.cambiarToken: neuer Client, und das alte Token bleibt verborgen", () => {
   const s = new Sitios([{ nombre: "uni", url: "https://u.edu", token: "viejo".padEnd(32, "0"), sufijo: "" }]);
   const antes = s.actual();
   s.cambiarToken("uni", "nuevo".padEnd(32, "0"));
@@ -89,7 +89,7 @@ function moodleSso() {
   return new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok({ srv, base: `http://127.0.0.1:${srv.address().port}`, usuarios })));
 }
 
-test("Conectar Moodle: token vencido → enlace → inicio con Microsoft → token nuevo en uso y guardado", async () => {
+test("Moodle verbinden: abgelaufenes Token → Link → Anmeldung mit Microsoft → neues Token aktiv und gespeichert", async () => {
   const moodle = await moodleSso();
   const datos = await mkdtemp(join(tmpdir(), "msb-conectar-"));
   const clave = generarClave();
@@ -99,7 +99,7 @@ test("Conectar Moodle: token vencido → enlace → inicio con Microsoft → tok
     env: { ...process.env, MOODLE_URL: moodle.base, MOODLE_TOKEN: "0".repeat(32), MOODLE_REMOTO_CLAVE: clave, PORT: String(puerto), MOODLE_REMOTO_URL_PUBLICA: base, MOODLE_DATOS: datos },
     stdio: ["ignore", "ignore", "pipe"],
   });
-  await new Promise((ok) => srv.stderr.on("data", (d) => String(d).includes("escuchando") && ok()));
+  await new Promise((ok) => srv.stderr.on("data", (d) => String(d).includes("lauscht auf") && ok()));
   const c = new Client({ name: "t", version: "0" });
   await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/${clave}`)));
   const t = async (n, a = {}) => (await c.callTool({ name: n, arguments: a })).content.map((x) => x.text).join("\n");
@@ -109,12 +109,12 @@ test("Conectar Moodle: token vencido → enlace → inicio con Microsoft → tok
 
     // 2. Enlace temporal (sin la clave del servidor)
     const r = await t("conectar_moodle");
-    const enlace = r.match(/\[Conectar Moodle\]\(([^)]+)\)/)[1];
+    const enlace = r.match(/\[Moodle verbinden\]\(([^)]+)\)/)[1];
     assert.ok(!r.includes(clave), "la clave del conector no aparece en el chat");
 
     // 3. La página ofrece Microsoft y NO el formulario de contraseña (el sitio no lo tiene)
     const html = await (await fetch(enlace)).text();
-    assert.match(html, /Inicia sesión con Microsoft Office 365/);
+    assert.match(html, /Anmelden mit Microsoft Office 365/);
     assert.doesNotMatch(html, /name="contrasena"/);
     const f = html.match(/name="f" value="([^"]+)"/)[1];
     const passport = decodeURIComponent(html.match(/passport=([0-9a-f]+)/)[1]);
@@ -123,7 +123,7 @@ test("Conectar Moodle: token vencido → enlace → inicio con Microsoft → tok
 
     // 4. Un enlace con otro passport se rechaza
     const malo = await enviar({ f, enlace: enlaceDe(moodle.base, "otro", "b".repeat(32)) });
-    assert.match(await malo.text(), /no corresponde/);
+    assert.match(await malo.text(), /gehört nicht zu dieser Anmeldung/);
 
     // 5. Con el passport correcto: conectado y guardado
     moodle.usuarios.set("b".repeat(32), { userid: 9, fullname: "Ana Pérez" });
@@ -133,7 +133,7 @@ test("Conectar Moodle: token vencido → enlace → inicio con Microsoft → tok
     const ok = await enviar({ f: f2, enlace: enlaceDe(moodle.base, pp2, "b".repeat(32)) });
     const okHtml = await ok.text();
     assert.equal(ok.status, 200, okHtml);
-    assert.match(okHtml, /Conectado como <b>Ana Pérez<\/b>/);
+    assert.match(okHtml, /Verbunden als <b>Ana Pérez<\/b>/);
     assert.ok(!okHtml.includes("b".repeat(32)), "el token no se muestra");
 
     // 6. El MCP ya usa el token nuevo y quedó guardado en disco
@@ -153,7 +153,7 @@ test("Conectar Moodle: token vencido → enlace → inicio con Microsoft → tok
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ f: h3.match(/name="f" value="([^"]+)"/)[1], enlace: enlaceDe(moodle.base, h3.match(/passport=([0-9a-f]+)/)[1], "c".repeat(32)) }),
     });
-    assert.match(await r3.text(), /es de otra cuenta/);
+    assert.match(await r3.text(), /gehört zu einem anderen Konto/);
     assert.match(await t("quien_soy"), /Ana Pérez/, "sigue conectado a la cuenta original");
   } finally {
     await c.close().catch(() => {});

@@ -1,21 +1,21 @@
-// Asistencia (plugin mod_attendance). Moodle no expone sus funciones al servicio móvil, pero la app
-// oficial la muestra con tool_mobile_get_content (pantallas móviles del plugin). Usamos lo mismo:
-//  - mobile_view_activity        → estadísticas y sesiones abiertas para marcar (lectura)
-//  - mobile_user_form            → estados disponibles para marcar (lectura)
-//  - mobile_view_activity+status → marca la asistencia (escritura, con confirmación)
+// Anwesenheit (Plugin mod_attendance). Moodle bietet dem mobilen Dienst dafür keine Funktionen an, aber die
+// offizielle App zeigt sie mit tool_mobile_get_content (mobile Ansichten des Plugins). Wir nutzen dasselbe:
+//  - mobile_view_activity        → Statistik und offene Termine zum Erfassen (lesen)
+//  - mobile_user_form            → verfügbare Status zum Erfassen (lesen)
+//  - mobile_view_activity+status → erfasst die Anwesenheit (schreiben, mit Bestätigung)
 
 import { z } from "zod";
 import { MoodleError, fecha, htmlATexto, normalizar } from "./moodle.js";
 
 const ETIQUETAS = {
-  sessionscompleted: "Sesiones registradas",
-  pointssessionscompleted: "Puntos en sesiones registradas",
-  percentagesessionscompleted: "Porcentaje en sesiones registradas",
-  sessionstotal: "Sesiones totales",
-  pointsallsessions: "Puntos sobre todas las sesiones",
-  percentageallsessions: "Porcentaje sobre todas las sesiones",
-  maxpossiblepoints: "Máximo de puntos posible",
-  maxpossiblepercentage: "Máximo porcentaje posible",
+  sessionscompleted: "Erfasste Termine",
+  pointssessionscompleted: "Punkte in erfassten Terminen",
+  percentagesessionscompleted: "Prozent in erfassten Terminen",
+  sessionstotal: "Termine insgesamt",
+  pointsallsessions: "Punkte über alle Termine",
+  percentageallsessions: "Prozent über alle Termine",
+  maxpossiblepoints: "Höchstmögliche Punktzahl",
+  maxpossiblepercentage: "Höchstmöglicher Prozentsatz",
 };
 
 const decodificar = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -28,7 +28,7 @@ const fraccion = (s) => {
   return m ? { valor: numero(m[1]), max: numero(m[2]) } : null;
 };
 
-/** Pantalla móvil de una asistencia → { descripcion, sesiones abiertas para marcar, estadísticas }. */
+/** Mobile Ansicht einer Anwesenheit → { Beschreibung, offene Termine zum Erfassen, Statistik }. */
 export function parsearVistaAsistencia(html = "") {
   const h = html.replace(/\s+/g, " ");
   const descripcion = htmlATexto(decodificar(h.match(/description="([^"]*)"/)?.[1] ?? ""));
@@ -41,7 +41,7 @@ export function parsearVistaAsistencia(html = "") {
   return { descripcion, sesiones, stats };
 }
 
-/** Formulario de marcado → estados posibles y si pide contraseña de la sesión. */
+/** Erfassungsformular → mögliche Status und ob ein Kennwort für den Termin verlangt wird. */
 export function parsearFormularioAsistencia(html = "") {
   const h = html.replace(/\s+/g, " ");
   const estados = [...h.matchAll(/<ion-label>([^<]+)<\/ion-label>\s*<ion-radio[^>]*value="(\d+)"/g)].map((m) => ({ id: Number(m[2]), nombre: m[1].trim() }));
@@ -51,8 +51,8 @@ export function parsearFormularioAsistencia(html = "") {
 }
 
 /**
- * Situación frente a un umbral (p. ej. 70 %). Usa los puntos que da Moodle: cada falta resta los
- * puntos de una sesión (se asume que una falta vale 0 puntos).
+ * Lage gegenüber einer Schwelle (z. B. 70 %). Nutzt die Punkte aus Moodle: Jede Fehlzeit kostet die
+ * Punkte eines Termins (Annahme: Eine Fehlzeit zählt 0 Punkte).
  */
 export function evaluarAsistencia(stats, umbral = asistenciaMinima()) {
   const registradas = numero(stats.sessionscompleted) ?? 0;
@@ -74,7 +74,7 @@ export function evaluarAsistencia(stats, umbral = asistenciaMinima()) {
   return { registradas, total, restantes, actual, maxPct, faltasPermitidas: faltasPermitidas == null ? null : Math.min(faltasPermitidas, restantes), estado };
 }
 
-/** Asistencia mínima exigida (MOODLE_ASISTENCIA_MINIMA, 70 % por defecto; 0 = la institución no exige mínimo). */
+/** Verlangte Mindestanwesenheit (MOODLE_ASISTENCIA_MINIMA, Standard 70 %; 0 = die Hochschule verlangt keine). */
 export function asistenciaMinima() {
   const v = process.env.MOODLE_ASISTENCIA_MINIMA;
   const n = Number(v);
@@ -82,8 +82,8 @@ export function asistenciaMinima() {
 }
 
 /**
- * Total de una materia: promedio simple de los porcentajes de sus asistencias (p. ej. primer y segundo
- * parcial). Con una sola asistencia, el total es esa misma.
+ * Gesamtwert eines Fachs: einfacher Mittelwert der Prozentsätze seiner Anwesenheiten (z. B. erste und zweite
+ * Semesterhälfte). Bei nur einer Anwesenheit ist sie selbst der Gesamtwert.
  */
 export function totalAsistencia(actividades, umbral) {
   const con = actividades.filter((a) => a.porcentaje != null);
@@ -97,7 +97,10 @@ export function totalAsistencia(actividades, umbral) {
 
 const ICONO = { ok: "✅", justo: "🟡", riesgo: "⚠", perdida: "⛔" };
 
-// ------------------------------------------------------------------ registro
+// ------------------------------------------------------------------ Registrierung
+
+/** „Anwesend“ in den Sprachen, in denen Moodle den Status üblicherweise nennt. */
+const PRESENTE = new Set(["anwesend", "presente", "present"]);
 
 export function registrarAsistencia({ herramienta, moodle, resolverCurso, confirmaciones, escritura }) {
   async function actividades(curso) {
@@ -119,18 +122,18 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
 
   herramienta(
     "asistencia",
-    "Tu asistencia en cada materia y parcial: porcentaje, sesiones registradas/totales, máximo alcanzable y cuántas faltas más puedes tener sin bajar del mínimo exigido (70 % por defecto, configurable). También avisa si hay una sesión abierta para marcar ahora.",
+    "Deine Anwesenheit in jedem Fach und Abschnitt: Prozentsatz, erfasste/gesamte Termine, erreichbares Maximum und wie oft du noch fehlen darfst, ohne unter das verlangte Minimum zu fallen (Standard 70 %, einstellbar). Meldet auch, wenn gerade ein Termin zum Erfassen offen ist.",
     {
       curso: z.string().optional(),
-      umbral: z.number().min(0).max(100).optional().describe("Porcentaje mínimo de asistencia exigido (por defecto el configurado, 70 %; 0 si la institución no exige mínimo)"),
+      umbral: z.number().min(0).max(100).optional().describe("Verlangte Mindestanwesenheit in Prozent (Standard: der eingestellte Wert, 70 %; 0, wenn die Hochschule keine verlangt)"),
     },
     async ({ curso, umbral = asistenciaMinima() }) => {
       const mods = await actividades(curso);
       const url = (mod) => `${moodle().url}/mod/attendance/view.php?id=${mod.id}`;
       const datos = { umbral, abiertas: [], materias: [] };
-      if (!mods.length) return { texto: "No encontré actividades de asistencia en tus cursos: tu institución puede no registrarla en Moodle.", datos };
+      if (!mods.length) return { texto: "In deinen Kursen gibt es keine Anwesenheits-Aktivitäten: Vielleicht erfasst deine Hochschule die Anwesenheit nicht in Moodle.", datos };
       const vistas = await Promise.all(mods.map((mod) => vista(mod).then((v) => ({ mod, v })).catch((e) => ({ mod, error: e.message }))));
-      const partes = [umbral ? `# Asistencia (mínimo ${umbral} %)` : "# Asistencia (tu institución no exige un mínimo)"];
+      const partes = [umbral ? `# Anwesenheit (Minimum ${umbral} %)` : "# Anwesenheit (deine Hochschule verlangt kein Minimum)"];
       const abiertas = [];
       const porCurso = new Map();
       for (const x of vistas) {
@@ -146,40 +149,40 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
           const act = { nombre: mod.name, url: url(mod), estado: "vacia", mensaje: null };
           materia.actividades.push(act);
           if (error) {
-            partes.push(`- ${mod.name}: (no se pudo leer: ${error})`);
+            partes.push(`- ${mod.name}: (nicht lesbar: ${error})`);
             act.estado = "error";
-            act.mensaje = `No se pudo leer: ${error}`;
+            act.mensaje = `Nicht lesbar: ${error}`;
             continue;
           }
           for (const s of v.sesiones) {
-            abiertas.push(`- ${mod.curso.fullname} · ${mod.name} · ${s.cuando} (sesión ${s.sessid})`);
+            abiertas.push(`- ${mod.curso.fullname} · ${mod.name} · ${s.cuando} (Termin ${s.sessid})`);
             datos.abiertas.push({ curso: mod.curso.fullname, actividad: mod.name, cuando: s.cuando, url: url(mod) });
           }
           if (!Object.keys(v.stats).length) {
-            partes.push(`- ${mod.name}: sin sesiones registradas todavía`);
-            act.mensaje = "Sin sesiones registradas todavía";
+            partes.push(`- ${mod.name}: noch keine erfassten Termine`);
+            act.mensaje = "Noch keine erfassten Termine";
             continue;
           }
           const e = evaluarAsistencia(v.stats, umbral);
           if (e.estado === "vacia") {
-            partes.push(`- ${mod.name}: todavía no tiene sesiones`);
-            act.mensaje = "Todavía no tiene sesiones";
+            partes.push(`- ${mod.name}: hat noch keine Termine`);
+            act.mensaje = "Hat noch keine Termine";
             continue;
           }
           if (!umbral) e.estado = "ok";
           const faltas = !umbral
             ? ""
             : e.estado === "perdida"
-              ? "ya no se puede llegar al umbral aunque asistas a todo"
+              ? "die Schwelle ist nicht mehr erreichbar, selbst wenn du immer da bist"
               : e.faltasPermitidas == null
                 ? ""
                 : e.restantes === 0
-                  ? "no quedan sesiones"
+                  ? "keine Termine mehr übrig"
                   : e.faltasPermitidas < 0
-                    ? "no puedes faltar más"
-                    : `puedes faltar a ${e.faltasPermitidas} de las ${e.restantes} sesiones que quedan`;
+                    ? "du darfst nicht mehr fehlen"
+                    : `du darfst noch ${e.faltasPermitidas}-mal fehlen bei ${e.restantes} verbleibenden Terminen`;
           partes.push(
-            `- ${ICONO[e.estado]} **${mod.name}**: ${v.stats.percentagesessionscompleted ?? "—"} en ${e.registradas} sesiones registradas (de ${e.total}) · máximo posible ${v.stats.maxpossiblepercentage ?? "—"}${faltas ? ` · ${faltas}` : ""}`,
+            `- ${ICONO[e.estado]} **${mod.name}**: ${v.stats.percentagesessionscompleted ?? "—"} in ${e.registradas} erfassten Terminen (von ${e.total}) · höchstens möglich ${v.stats.maxpossiblepercentage ?? "—"}${faltas ? ` · ${faltas}` : ""}`,
           );
           Object.assign(act, {
             estado: e.estado,
@@ -198,8 +201,8 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
         m.total = totalAsistencia(m.actividades, umbral);
         if (m.total && m.actividades.length > 1) {
           const i = partes.indexOf(`## ${m.curso}`);
-          const lin = `  **Total (promedio de ${m.total.partes}): ${String(m.total.porcentaje).replace(".", ",")} %**${
-            m.total.estado === "pasa" ? " ✅ cumple el mínimo" : m.total.estado === "riesgo" ? " ⚠ por debajo del mínimo (aún alcanzable)" : m.total.estado === "perdida" ? " ⛔ ya no alcanza el mínimo" : ""
+          const lin = `  **Gesamt (Mittelwert aus ${m.total.partes}): ${String(m.total.porcentaje).replace(".", ",")} %**${
+            m.total.estado === "pasa" ? " ✅ erreicht das Minimum" : m.total.estado === "riesgo" ? " ⚠ unter dem Minimum (noch erreichbar)" : m.total.estado === "perdida" ? " ⛔ Minimum nicht mehr erreichbar" : ""
           }`;
           let j = i + 1;
           while (j < partes.length && partes[j].startsWith("- ")) j++;
@@ -207,12 +210,12 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
         }
       }
       if (abiertas.length)
-        partes.splice(1, 0, "", `## 📍 Puedes marcar asistencia ahora (${abiertas.length})`, ...abiertas, escritura ? "Usa preparar_asistencia para marcarla." : "Márcala en Moodle o activa el modo escritura para hacerlo desde aquí.");
-      if (alertas.length) partes.push("", "## Atención", ...alertas);
+        partes.splice(1, 0, "", `## 📍 Du kannst jetzt Anwesenheit erfassen (${abiertas.length})`, ...abiertas, escritura ? "Nutze preparar_asistencia, um sie zu erfassen." : "Erfasse sie in Moodle oder schalte den Schreibmodus ein, um es von hier aus zu tun.");
+      if (alertas.length) partes.push("", "## Achtung", ...alertas);
       partes.push(
         "",
-        "Notas: \"máximo posible\" supone que asistes a todas las sesiones que quedan; las faltas se calculan suponiendo que valen 0 puntos. " +
-          "Moodle no expone el detalle sesión por sesión a la app (los \"?\" de la web); para justificar una ausencia futura escríbele al profesor.",
+        "Hinweise: „höchstens möglich“ setzt voraus, dass du bei allen verbleibenden Terminen da bist; Fehlzeiten werden mit 0 Punkten gerechnet. " +
+          "Moodle zeigt der App keine Einzelheiten je Termin (die „?“ auf der Webseite); um eine künftige Fehlzeit zu entschuldigen, schreibe der Lehrperson.",
       );
       return { texto: partes.join("\n"), datos };
     },
@@ -223,13 +226,13 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
 
   herramienta(
     "preparar_asistencia",
-    "PASO 1 de 2 para marcar tu asistencia en una sesión que está abierta AHORA. Solo comprueba (no marca nada): muestra la sesión y los estados posibles, y devuelve un código para `confirmar`.",
+    "SCHRITT 1 von 2, um deine Anwesenheit für einen JETZT offenen Termin zu erfassen. Prüft nur (erfasst nichts): zeigt den Termin und die möglichen Status und gibt einen Code für `confirmar` zurück.",
     {
-      curso: z.string().optional().describe("Curso (opcional si solo hay una sesión abierta)"),
-      estado: z.string().default("Presente").describe("Estado a marcar tal como aparece en Moodle (por defecto Presente)"),
-      clave: z.string().optional().describe("Contraseña de la sesión, solo si el profesor la dio en clase"),
+      curso: z.string().optional().describe("Kurs (optional, wenn nur ein Termin offen ist)"),
+      estado: z.string().default("Anwesend").describe("Status, genau wie er in Moodle steht (Standard: Anwesend)"),
+      clave: z.string().optional().describe("Kennwort des Termins, nur wenn die Lehrperson es im Unterricht genannt hat"),
     },
-    async ({ curso, estado = "Presente", clave }) => {
+    async ({ curso, estado = "Anwesend", clave }) => {
       const m = moodle();
       const mods = await actividades(curso);
       const abiertas = [];
@@ -237,48 +240,49 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
         const v = await vista(mod).catch(() => null);
         for (const s of v?.sesiones ?? []) abiertas.push({ mod, s });
       }
-      if (!abiertas.length) return `No hay ninguna sesión de asistencia abierta para marcar ahora${curso ? " en ese curso" : ""}. Suelen abrirse solo durante el horario de clase.`;
+      if (!abiertas.length) return `Gerade ist kein Anwesenheitstermin zum Erfassen offen${curso ? " in diesem Kurs" : ""}. Termine sind meist nur während der Unterrichtszeit offen.`;
       if (abiertas.length > 1)
-        return `Hay ${abiertas.length} sesiones abiertas; indica el curso:\n${abiertas.map(({ mod, s }) => `- ${mod.curso.fullname} · ${mod.name} · ${s.cuando}`).join("\n")}`;
+        return `Es sind ${abiertas.length} Termine offen; gib den Kurs an:\n${abiertas.map(({ mod, s }) => `- ${mod.curso.fullname} · ${mod.name} · ${s.cuando}`).join("\n")}`;
       const { mod, s } = abiertas[0];
       const r = await m.contenidoMovil("mod_attendance", "mobile_user_form", { cmid: mod.id, courseid: mod.curso.id, sessid: s.sessid });
       const f = parsearFormularioAsistencia(r.templates?.[0]?.html ?? "");
-      if (!f.estados.length) return `⛔ Moodle no ofrece estados para marcar en esta sesión.${f.aviso ? `\n${f.aviso.slice(0, 300)}` : ""}`;
-      const elegido = f.estados.find((x) => normalizar(x.nombre) === normalizar(estado)) ?? f.estados.find((x) => normalizar(x.nombre).includes(normalizar(estado)));
-      if (!elegido) return `⛔ "${estado}" no es un estado válido aquí. Opciones: ${f.estados.map((x) => x.nombre).join(", ")}.`;
-      if (f.requiereClave && !clave) return "⛔ Esta sesión pide una contraseña que da el profesor en clase. Vuelve a preparar con `clave`.";
+      if (!f.estados.length) return `⛔ Moodle bietet für diesen Termin keine Status zum Erfassen an.${f.aviso ? `\n${f.aviso.slice(0, 300)}` : ""}`;
+      const buscados = PRESENTE.has(normalizar(estado)) ? PRESENTE : new Set([normalizar(estado)]);
+      const elegido = f.estados.find((x) => buscados.has(normalizar(x.nombre))) ?? f.estados.find((x) => normalizar(x.nombre).includes(normalizar(estado)));
+      if (!elegido) return `⛔ „${estado}“ ist hier kein gültiger Status. Möglich: ${f.estados.map((x) => x.nombre).join(", ")}.`;
+      if (f.requiereClave && !clave) return "⛔ Dieser Termin verlangt ein Kennwort, das die Lehrperson im Unterricht nennt. Bereite ihn erneut mit `clave` vor.";
       const codigo = confirmaciones.crear({ tipo: "asistencia", cmid: mod.id, courseid: mod.curso.id, sessid: s.sessid, statusid: elegido.id, estado: elegido.nombre, clave, nombre: `${mod.curso.fullname} · ${mod.name} · ${s.cuando}` });
       return [
-        "# Marcar asistencia",
-        `Curso: ${mod.curso.fullname}`,
-        `Actividad: ${mod.name}`,
-        `Sesión: ${s.cuando}`,
-        `Se marcará: **${elegido.nombre}** (opciones: ${f.estados.map((x) => x.nombre).join(", ")})`,
+        "# Anwesenheit erfassen",
+        `Kurs: ${mod.curso.fullname}`,
+        `Aktivität: ${mod.name}`,
+        `Termin: ${s.cuando}`,
+        `Erfasst wird: **${elegido.nombre}** (möglich: ${f.estados.map((x) => x.nombre).join(", ")})`,
         "",
-        "⚠ Marca \"Presente\" solo si realmente estás en la clase: registrar una asistencia falsa puede ser una falta académica.",
-        "Normalmente no se puede cambiar después; si te equivocas, avisa al profesor.",
+        "⚠ Erfasse „Anwesend“ nur, wenn du wirklich im Unterricht bist: Eine falsche Anwesenheit kann ein Verstoß gegen die Studienordnung sein.",
+        "Normalerweise lässt sich das danach nicht mehr ändern; wenn du dich vertust, gib der Lehrperson Bescheid.",
         "",
-        `Código de confirmación: ${codigo} (válido 10 min, un solo uso).`,
-        "NO se ha marcado nada todavía. Muéstrale este resumen al usuario y llama a `confirmar` SOLO si lo aprueba explícitamente.",
+        `Bestätigungscode: ${codigo} (10 min gültig, nur einmal verwendbar).`,
+        "Es wurde noch NICHTS erfasst. Zeige diese Zusammenfassung und rufe `confirmar` NUR auf, wenn sie ausdrücklich freigegeben wird.",
       ].join("\n");
     },
   );
 }
 
-/** Ejecuta el marcado (lo llama `confirmar`). Revalida que la sesión siga abierta y verifica el resultado. */
+/** Führt das Erfassen aus (Aufruf durch `confirmar`). Prüft erneut, ob der Termin noch offen ist, und kontrolliert das Ergebnis. */
 export async function ejecutarAsistencia(m, acc) {
   const { userid } = await m.sitio();
   const antes = parsearVistaAsistencia((await m.contenidoMovil("mod_attendance", "mobile_view_activity", { cmid: acc.cmid, courseid: acc.courseid, userid })).templates?.[0]?.html ?? "");
-  if (!antes.sesiones.some((s) => s.sessid === acc.sessid)) throw new MoodleError("Cancelado: la sesión ya no está abierta para marcar (terminó el horario o ya se registró).");
+  if (!antes.sesiones.some((s) => s.sessid === acc.sessid)) throw new MoodleError("Abgebrochen: Der Termin ist nicht mehr zum Erfassen offen (Zeit vorbei oder schon erfasst).");
   const args = { cmid: acc.cmid, courseid: acc.courseid, sessid: acc.sessid, status: acc.statusid };
   if (acc.clave) args.studentpass = acc.clave;
   const r = await m.contenidoMovil("mod_attendance", "mobile_view_activity", args);
   const despues = parsearVistaAsistencia(r.templates?.[0]?.html ?? "");
   const sigueAbierta = despues.sesiones.some((s) => s.sessid === acc.sessid);
   const subio = (numero(despues.stats.sessionscompleted) ?? 0) > (numero(antes.stats.sessionscompleted) ?? 0);
-  if (sigueAbierta && !subio) throw new MoodleError("Moodle no registró la asistencia (puede requerir estar en la red de la universidad o una contraseña distinta).");
+  if (sigueAbierta && !subio) throw new MoodleError("Moodle hat die Anwesenheit nicht erfasst (eventuell musst du im Netz der Hochschule sein oder ein anderes Kennwort verwenden).");
   return {
-    texto: `✔ Asistencia registrada: ${acc.estado} · ${acc.nombre}\nAhora: ${despues.stats.percentagesessionscompleted ?? "—"} en ${despues.stats.sessionscompleted ?? "?"} sesiones registradas.\nRegistrado el ${fecha(Math.floor(Date.now() / 1000))}.`,
+    texto: `✔ Anwesenheit erfasst: ${acc.estado} · ${acc.nombre}\nJetzt: ${despues.stats.percentagesessionscompleted ?? "—"} in ${despues.stats.sessionscompleted ?? "?"} erfassten Terminen.\nErfasst am ${fecha(Math.floor(Date.now() / 1000))}.`,
     detalle: { sessid: acc.sessid, estado: acc.estado },
     enlace: `${m.url}/mod/attendance/view.php?id=${acc.cmid}`,
   };

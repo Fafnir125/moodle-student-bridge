@@ -5,7 +5,7 @@ import { Moodle, textoOffice } from "../src/moodle.js";
 import { crearBuscador, nombreSeguro, parsearPregunta } from "../src/estudio.js";
 import { motivoFuncionNoPermitida } from "../src/seguridad.js";
 
-test("parsearPregunta: opción múltiple con la respuesta marcada", () => {
+test("parsearPregunta: Multiple Choice mit der markierten Antwort", () => {
   const html =
     '<div class="que"><div class="info"><input type="checkbox" name="flag" value="1" /></div><div class="content">' +
     '<div class="formulation"><div class="qtext"><p>¿Cuánto es 2+2?</p></div>' +
@@ -23,7 +23,7 @@ test("parsearPregunta: opción múltiple con la respuesta marcada", () => {
   assert.match(r.retro, /La respuesta correcta es: 4/);
 });
 
-test("parsearPregunta: respuestas escritas y desplegables", () => {
+test("parsearPregunta: geschriebene Antworten und Auswahllisten", () => {
   const html =
     '<div class="qtext">Capital de Ecuador</div><div class="ablock"><input type="text" name="x" value="Quito" />' +
     '<select><option value="1">Lima</option><option value="2" selected="selected">Quito</option></select></div>';
@@ -34,7 +34,7 @@ test("parsearPregunta: respuestas escritas y desplegables", () => {
   assert.equal(r.retro, "");
 });
 
-test("crearBuscador: frase completa primero, sin tildes ni palabras vacías", () => {
+test("crearBuscador: zuerst die ganze Wortfolge, ohne Akzente und Füllwörter", () => {
   const b = crearBuscador("Ley de Ohm");
   assert.equal(b.coincide("Tema 5: LEY DE OHM y resistencias"), 2);
   assert.equal(b.coincide("La ley que formuló Ohm"), 1);
@@ -44,7 +44,7 @@ test("crearBuscador: frase completa primero, sin tildes ni palabras vacías", ()
   assert.equal(crearBuscador("Física").coincide("fisica general"), 2);
 });
 
-test("nombreSeguro evita rutas peligrosas y nombres reservados", () => {
+test("nombreSeguro verhindert gefährliche Pfade und reservierte Namen", () => {
   const n = nombreSeguro("../../etc/passwd");
   assert.ok(!/[\\/]/.test(n) && !n.startsWith("."), n);
   assert.ok(!nombreSeguro("..").startsWith("."));
@@ -54,7 +54,7 @@ test("nombreSeguro evita rutas peligrosas y nombres reservados", () => {
   assert.ok(!/[\\/]/.test(nombreSeguro("C:\\Windows\\System32")));
 });
 
-test("textoOffice lee Excel: hojas, texto compartido, números y celdas vacías", () => {
+test("textoOffice liest Excel: Blätter, gemeinsamer Text, Zahlen und leere Zellen", () => {
   const zip = zipSync({
     "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="Notas" sheetId="1"/></sheets></workbook>'),
     "xl/sharedStrings.xml": strToU8("<sst><si><t>Nombre</t></si><si><t>Nota</t></si><si><r><t>Ana </t></r><r><t>P&amp;Q</t></r></si></sst>"),
@@ -65,17 +65,17 @@ test("textoOffice lee Excel: hojas, texto compartido, números y celdas vacías"
   });
   const r = textoOffice(zip, "notas.xlsx");
   assert.equal(r.tipo, "xlsx");
-  assert.equal(r.texto, "## Hoja: Notas\n\n| Nombre | Nota |  |\n| --- | --- | --- |\n| Ana P&Q |  | 9.5 |");
+  assert.equal(r.texto, "## Blatt: Notas\n\n| Nombre | Nota |  |\n| --- | --- | --- |\n| Ana P&Q |  | 9.5 |");
 });
 
-test("el token nunca se envía a otro dominio ni fuera de pluginfile", () => {
+test("das Token geht nie an eine andere Domain oder außerhalb von pluginfile", () => {
   const m = new Moodle({ url: "https://moodle.uni.edu", token: "secreto123456" });
-  assert.throws(() => m.urlArchivo("https://evil.example/pluginfile.php/1/a.pdf"), /solo se descargan archivos del propio Moodle/);
-  assert.throws(() => m.urlArchivo("https://moodle.uni.edu/login/index.php"), /solo se descargan/);
+  assert.throws(() => m.urlArchivo("https://evil.example/pluginfile.php/1/a.pdf"), /nur Dateien des eigenen Moodle heruntergeladen/);
+  assert.throws(() => m.urlArchivo("https://moodle.uni.edu/login/index.php"), /nur Dateien des eigenen Moodle/);
   assert.match(m.urlArchivo("https://moodle.uni.edu/pluginfile.php/1/a.pdf").href, /^https:\/\/moodle\.uni\.edu\/webservice\/pluginfile\.php/);
 });
 
-test("las funciones de la fase 2 son de solo lectura", () => {
+test("die Funktionen der Phase 2 lesen nur", () => {
   for (const f of ["mod_quiz_get_attempt_review", "mod_quiz_get_combined_review_options", "core_course_get_updates_since"])
     assert.equal(motivoFuncionNoPermitida(f), null, f);
   for (const f of ["mod_quiz_start_attempt", "mod_quiz_process_attempt", "mod_quiz_save_attempt"])

@@ -6,7 +6,7 @@ import { PROMPTS } from "../src/prompts.js";
 
 // ---------------- varios Moodle
 
-test("leerSitios: principal y adicionales con nombre", () => {
+test("leerSitios: Hauptseite und weitere mit Namen", () => {
   const s = leerSitios({
     MOODLE_URL: "https://uni.edu",
     MOODLE_TOKEN: "a".repeat(32),
@@ -17,10 +17,10 @@ test("leerSitios: principal y adicionales con nombre", () => {
     MOODLE_TOKEN_2: "c".repeat(32),
   });
   assert.deepEqual(s.map((x) => [x.nombre, x.url]), [["principal", "https://uni.edu"], ["2", "https://otro.edu"], ["instituto", "https://inst.edu"]]);
-  assert.throws(() => leerSitios({ MOODLE_URL: "x", MOODLE_TOKEN: "y", MOODLE_NOMBRE: "uni", MOODLE_URL_B: "z", MOODLE_TOKEN_B: "w", MOODLE_NOMBRE_B: "Uni" }), /dos sitios/);
+  assert.throws(() => leerSitios({ MOODLE_URL: "x", MOODLE_TOKEN: "y", MOODLE_NOMBRE: "uni", MOODLE_URL_B: "z", MOODLE_TOKEN_B: "w", MOODLE_NOMBRE_B: "Uni" }), /zwei Moodle-Seiten/);
 });
 
-test("Sitios: cambiar de sitio crea otro cliente y avisa a los suscriptores", () => {
+test("Sitios: ein Seitenwechsel erzeugt einen neuen Client und benachrichtigt die Abonnenten", () => {
   const s = new Sitios([{ nombre: "uni", url: "https://uni.edu", token: "t1" }, { nombre: "instituto", url: "https://inst.edu", token: "t2" }]);
   let avisos = 0;
   s.alCambiar.push(() => avisos++);
@@ -30,10 +30,10 @@ test("Sitios: cambiar de sitio crea otro cliente y avisa a los suscriptores", ()
   s.usar("instituto"); // mismo sitio: no avisa otra vez
   assert.equal(avisos, 1);
   assert.deepEqual(s.tokens(), ["t1", "t2"]);
-  assert.throws(() => s.usar("colegio"), /No hay un sitio/);
+  assert.throws(() => s.usar("colegio"), /Es gibt keine Seite/);
 });
 
-test("Sitios hereda el modo escritura en cada cliente", () => {
+test("Sitios gibt den Schreibmodus an jeden Client weiter", () => {
   const s = new Sitios([{ nombre: "uni", url: "https://uni.edu", token: "t" }], { escritura: true });
   assert.equal(s.actual().escritura, true);
 });
@@ -43,20 +43,20 @@ test("Sitios hereda el modo escritura en cada cliente", () => {
 const ana = { id: 11, fullname: "PÉREZ GÓMEZ ANA LUCÍA", firstname: "ANA LUCÍA", lastname: "PÉREZ GÓMEZ", email: "aperez@uni.edu" };
 const luis = { id: 12, fullname: "MORA LUIS", firstname: "LUIS", lastname: "MORA" };
 
-test("aliasDe es estable, distinto por persona y depende de la semilla", () => {
+test("aliasDe ist stabil, pro Person verschieden und hängt vom Startwert ab", () => {
   assert.equal(aliasDe(11, "s"), aliasDe(11, "s"));
   assert.notEqual(aliasDe(11, "s"), aliasDe(12, "s"));
   assert.notEqual(aliasDe(11, "s"), aliasDe(11, "otra"));
-  assert.match(aliasDe(11, "s"), /^Estudiante-[A-Z2-9]{4}$/);
+  assert.match(aliasDe(11, "s"), /^Studi-[A-Z2-9]{4}$/);
 });
 
-test("variantesNombre: completo, en ambos órdenes, nombre+apellido y correo; nunca una palabra sola", () => {
+test("variantesNombre: vollständig, beide Reihenfolgen, Vor- und Nachname und E-Mail; nie ein einzelnes Wort", () => {
   const v = variantesNombre(ana);
   for (const x of ["PÉREZ GÓMEZ ANA LUCÍA", "ANA LUCÍA PÉREZ GÓMEZ", "ANA PÉREZ", "PÉREZ ANA", "aperez@uni.edu"]) assert.ok(v.includes(x), x);
   assert.ok(v.every((x) => x.includes(" ") || x.includes("@")));
 });
 
-test("Anonimizador reemplaza nombres de compañeros en cualquier texto, sin tocar palabras sueltas", () => {
+test("Anonimizador ersetzt Namen von Mitstudierenden in jedem Text, ohne einzelne Wörter anzufassen", () => {
   const a = new Anonimizador({ activo: true, semilla: "s" });
   a.cargar([ana, luis]);
   const A = aliasDe(11, "s");
@@ -69,14 +69,14 @@ test("Anonimizador reemplaza nombres de compañeros en cualquier texto, sin toca
   assert.deepEqual(a.resolver(`mándale a ${A.toLowerCase()}`), { id: 11, fullname: ana.fullname });
 });
 
-test("Anonimizador desactivado no cambia nada", () => {
+test("ausgeschalteter Anonimizador ändert nichts", () => {
   const a = new Anonimizador({ activo: false });
   a.cargar([ana]);
   assert.equal(a.aplicar("PÉREZ GÓMEZ ANA LUCÍA"), "PÉREZ GÓMEZ ANA LUCÍA");
-  assert.equal(a.resolver("Estudiante-ABCD"), null);
+  assert.equal(a.resolver("Studi-ABCD"), null);
 });
 
-test("Anonimizador.preparar excluye profesores y al propio usuario", async () => {
+test("Anonimizador.preparar lässt Lehrende und das eigene Konto aus", async () => {
   const m = {
     sitio: async () => ({ userid: 1 }),
     cursos: async () => [{ id: 5 }],
@@ -93,14 +93,14 @@ test("Anonimizador.preparar excluye profesores y al propio usuario", async () =>
 
 // ---------------- prompts
 
-test("prompts: todos generan instrucciones con herramientas reales y los de estudio piden integridad", () => {
+test("Prompts: alle erzeugen Anweisungen mit echten Werkzeugen, und die zum Lernen verlangen Ehrlichkeit", () => {
   const herramientas = ["resumen_semanal", "calendario", "asistencia", "resumen_notas", "novedades", "cuestionarios", "revisar_intento", "ver_tarea"];
   for (const [nombre, p] of Object.entries(PROMPTS)) {
     const t = p.texto({ curso: "Física", tarea: "Guía 6", tema: "Ohm", horas: "24" });
     assert.ok(t.length > 100, nombre);
     assert.ok(herramientas.some((h) => t.includes(h)), `${nombre} usa herramientas`);
   }
-  assert.match(PROMPTS["preparar-examen"].texto({ curso: "x" }), /no redactes el trabajo por mí/);
-  assert.match(PROMPTS["revisar-tarea"].texto({ tarea: "x" }), /No entregues nada/);
-  assert.match(PROMPTS["ponme-al-dia"].texto({ horas: "24" }), /últimas 24 horas/);
+  assert.match(PROMPTS["preparar-examen"].texto({ curso: "x" }), /schreibe die Arbeit nicht für mich/);
+  assert.match(PROMPTS["revisar-tarea"].texto({ tarea: "x" }), /Gib nichts ab/);
+  assert.match(PROMPTS["ponme-al-dia"].texto({ horas: "24" }), /letzten 24 Stunden/);
 });

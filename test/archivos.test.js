@@ -52,30 +52,30 @@ function pdf(paginas) {
   return Buffer.concat(partes);
 }
 
-test("tipo de archivo: el del servidor si sirve; si no, por la extensión", () => {
+test("Dateityp: der vom Server, wenn er taugt; sonst nach der Endung", () => {
   assert.equal(tipoArchivo("foto.JPG"), "image/jpeg");
   assert.equal(tipoArchivo("guia.html", "application/octet-stream"), "text/html");
   assert.equal(tipoArchivo("x.bin"), "application/octet-stream");
   assert.equal(tipoArchivo("a.txt", "text/plain; charset=utf-8"), "text/plain");
 });
 
-test("páginas por lectura: 5 por defecto, configurable y con tope", () => {
+test("Seiten pro Aufruf: standardmäßig 5, einstellbar und begrenzt", () => {
   assert.equal(paginasPorLectura({}), 5);
   assert.equal(paginasPorLectura({ MOODLE_PAGINAS_POR_LECTURA: "3" }), 3);
   assert.equal(paginasPorLectura({ MOODLE_PAGINAS_POR_LECTURA: "500" }), 20);
   assert.equal(paginasPorLectura({ MOODLE_PAGINAS_POR_LECTURA: "x" }), 5);
 });
 
-test("rango de páginas", () => {
+test("Seitenbereich", () => {
   assert.deepEqual(rangoPaginas("6-10", 40), { desde: 6, hasta: 10 });
   assert.deepEqual(rangoPaginas("7", 40), { desde: 7, hasta: 7 });
   assert.deepEqual(rangoPaginas("38-", 40), { desde: 38, hasta: 40 });
   assert.deepEqual(rangoPaginas("30-99", 40), { desde: 30, hasta: 40 });
-  assert.throws(() => rangoPaginas("41", 40), /tiene 40 páginas/);
-  assert.throws(() => rangoPaginas("abc", 40), /no válido/);
+  assert.throws(() => rangoPaginas("41", 40), /hat 40 Seiten/);
+  assert.throws(() => rangoPaginas("abc", 40), /Ungültiger/);
 });
 
-test("PNG en grises: se reduce y es un PNG válido", () => {
+test("PNG in Graustufen: wird verkleinert und ist ein gültiges PNG", () => {
   const ancho = 3200;
   const alto = 100;
   const rgba = new Uint8Array(ancho * alto * 4).fill(255);
@@ -91,43 +91,43 @@ test("PNG en grises: se reduce y es un PNG válido", () => {
   assert.equal(inflateSync(png.subarray(idat + 4, idat + 4 + largo)).length, (1600 + 1) * 50);
 });
 
-test("PDF con texto: páginas numeradas y rango", async () => {
+test("PDF mit Text: nummerierte Seiten und Bereich", async () => {
   const datos = pdf([{ texto: "Primera pagina" }, { texto: "Segunda pagina" }, { texto: "Tercera pagina" }]);
   const todo = await contenidoArchivo({ datos, nombre: "guia.pdf" });
-  assert.match(todo.texto, /PDF de 3 páginas · mostradas 1–3/);
-  assert.match(todo.texto, /--- Página 2 ---\nSegunda pagina/);
+  assert.match(todo.texto, /PDF mit 3 Seiten · gezeigt 1–3/);
+  assert.match(todo.texto, /--- Seite 2 ---\nSegunda pagina/);
   assert.equal(todo.imagenes.length, 0);
   const una = await contenidoArchivo({ datos, nombre: "guia.pdf", paginas: "3" });
-  assert.match(una.texto, /mostradas 3–3/);
+  assert.match(una.texto, /gezeigt 3–3/);
   assert.doesNotMatch(una.texto, /Primera/);
 });
 
-test("PDF escaneado: páginas como imágenes, de a pocas, y pista para seguir", async () => {
+test("gescanntes PDF: Seiten als Bilder, wenige auf einmal, mit Hinweis zum Weiterlesen", async () => {
   const datos = pdf(Array.from({ length: 4 }, () => ({ imagen: { ancho: 200, alto: 260 } })));
   const r = await contenidoArchivo({ datos, nombre: "escaneado.pdf", porLectura: 3 });
   assert.equal(r.imagenes.length, 3);
   assert.equal(r.imagenes[0].mimeType, "image/png");
-  assert.match(r.texto, /Es un PDF escaneado/);
-  assert.match(r.texto, /mostradas 1–3/);
-  assert.match(r.texto, /paginas: "4-4"/);
+  assert.match(r.texto, /Es ist ein gescanntes PDF/);
+  assert.match(r.texto, /gezeigt 1–3/);
+  assert.match(r.texto, /paginas: „4-4“/);
   const resto = await contenidoArchivo({ datos, nombre: "escaneado.pdf", paginas: "4", porLectura: 3 });
   assert.equal(resto.imagenes.length, 1);
-  assert.doesNotMatch(resto.texto, /Faltan páginas/);
+  assert.doesNotMatch(resto.texto, /Es fehlen Seiten/);
 });
 
-test("PDF mixto: texto como texto y la página escaneada como imagen", async () => {
+test("gemischtes PDF: Text als Text und die gescannte Seite als Bild", async () => {
   const datos = pdf([{ texto: "Indice" }, { imagen: { ancho: 200, alto: 260 } }]);
   const r = await contenidoArchivo({ datos, nombre: "mixto.pdf" });
-  assert.match(r.texto, /--- Página 1 ---\nIndice/);
-  assert.match(r.texto, /Página 2 \(escaneada/);
+  assert.match(r.texto, /--- Seite 1 ---\nIndice/);
+  assert.match(r.texto, /Seite 2 \(gescannt/);
   assert.equal(r.imagenes.length, 1);
 });
 
-test("el rango de páginas solo vale para PDFs", async () => {
-  await assert.rejects(contenidoArchivo({ datos: Buffer.from("hola"), nombre: "a.txt", paginas: "1" }), /solo sirve para PDFs/);
+test("der Seitenbereich gilt nur für PDFs", async () => {
+  await assert.rejects(contenidoArchivo({ datos: Buffer.from("hola"), nombre: "a.txt", paginas: "1" }), /nur bei PDFs/);
 });
 
-test("Word → Markdown con título y tabla", async () => {
+test("Word → Markdown mit Überschrift und Tabelle", async () => {
   const w = (cuerpo) =>
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${cuerpo}</w:body></w:document>`;
   const p = (t, estilo) => `<w:p>${estilo ? `<w:pPr><w:pStyle w:val="${estilo}"/></w:pPr>` : ""}<w:r><w:t>${t}</w:t></w:r></w:p>`;
@@ -143,13 +143,13 @@ test("Word → Markdown con título y tabla", async () => {
     "word/document.xml": strToU8(w(`${p("Rúbrica", "Heading1")}${p("Entrega el viernes.")}${tabla}`)),
   });
   const r = await contenidoArchivo({ datos: Buffer.from(docx), nombre: "rubrica.docx" });
-  assert.match(r.texto, /Documento Word \(Markdown\)/);
+  assert.match(r.texto, /Word-Dokument \(Markdown\)/);
   assert.match(r.texto, /# Rúbrica/);
   assert.match(r.texto, /\| Criterio \| Puntos \|\n\| --- \| --- \|\n\| Ortografía \| 2 +\|/);
   assert.match(r.texto, /Entrega el viernes\./);
 });
 
-test("Excel → tabla Markdown por hoja", () => {
+test("Excel → eine Markdown-Tabelle pro Blatt", () => {
   const xlsx = zipSync({
     "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="Notas" sheetId="1"/></sheets></workbook>'),
     "xl/sharedStrings.xml": strToU8("<sst><si><t>Nombre</t></si><si><t>Nota</t></si><si><t>Ana | P</t></si></sst>"),
@@ -159,10 +159,10 @@ test("Excel → tabla Markdown por hoja", () => {
   });
   const r = textoOffice(Buffer.from(xlsx), "notas.xlsx");
   assert.equal(r.tipo, "xlsx");
-  assert.equal(r.texto, "## Hoja: Notas\n\n| Nombre | Nota |\n| --- | --- |\n| Ana \\| P | 9.5 |");
+  assert.equal(r.texto, "## Blatt: Notas\n\n| Nombre | Nota |\n| --- | --- |\n| Ana \\| P | 9.5 |");
 });
 
-test("imágenes: se devuelven tal cual", async () => {
+test("Bilder: kommen unverändert zurück", async () => {
   const r = await contenidoArchivo({ datos: Buffer.from([1, 2, 3]), nombre: "foto.png" });
   assert.equal(r.imagenes[0].mimeType, "image/png");
   assert.equal(r.imagenes[0].data, "AQID");

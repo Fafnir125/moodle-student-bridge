@@ -1,6 +1,6 @@
-// Cliente mínimo para la API REST de Moodle usando el token de la app móvil
-// (servicio "moodle_mobile_app"). No necesita permisos de administrador:
-// cada estudiante usa su propio token.
+// Kleiner Client für die REST-API von Moodle mit dem Token der mobilen App
+// (Dienst „moodle_mobile_app“). Braucht keine Adminrechte:
+// Alle nutzen ihr eigenes Token.
 
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -12,7 +12,7 @@ import { limpiarSecretos, motivoFuncionNoPermitida } from "./seguridad.js";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Carga variables de un .env (cwd o carpeta del proyecto) sin pisar las existentes. */
+/** Lädt Variablen aus einer .env (Arbeitsordner oder Projektordner), ohne vorhandene zu überschreiben. */
 export function cargarEnv() {
   for (const ruta of [join(process.cwd(), ".env"), join(RAIZ, ".env")]) {
     if (!existsSync(ruta)) continue;
@@ -31,7 +31,7 @@ export class MoodleError extends Error {
   }
 }
 
-/** Convierte un objeto anidado al formato de formulario de Moodle: a[0][b]=1 */
+/** Wandelt ein verschachteltes Objekt ins Formularformat von Moodle um: a[0][b]=1 */
 export function aplanar(obj, prefijo = "", salida = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
     if (v === undefined || v === null) continue;
@@ -43,11 +43,11 @@ export function aplanar(obj, prefijo = "", salida = new URLSearchParams()) {
 }
 
 export class Moodle {
-  /** @param escritura  si es false, cualquier función que modifique Moodle se rechaza antes de enviarse. */
+  /** @param escritura  ist es false, wird jede Funktion, die Moodle verändert, vor dem Senden abgelehnt. */
   constructor({ url, token, escritura = false, restringido = false }) {
     if (!url || !token) {
       throw new MoodleError(
-        "Faltan MOODLE_URL y/o MOODLE_TOKEN. Configúralos en el .env o en las variables de entorno del MCP.",
+        "Es fehlen MOODLE_URL und/oder MOODLE_TOKEN. Trage sie in die .env oder in die Umgebungsvariablen des MCP ein.",
         "config",
       );
     }
@@ -61,14 +61,14 @@ export class Moodle {
 
   async llamar(funcion, params = {}) {
     const motivo = motivoFuncionNoPermitida(funcion, { escritura: this.escritura, restringido: this.restringido, params });
-    if (motivo) throw new MoodleError(`Bloqueado por seguridad: ${motivo}`, "no_permitida");
+    if (motivo) throw new MoodleError(`Aus Sicherheitsgründen gesperrt: ${motivo}`, "no_permitida");
     const cuerpo = aplanar({ ...params, wstoken: this.token, wsfunction: funcion, moodlewsrestformat: "json" });
     const res = await fetch(`${this.url}/webservice/rest/server.php`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: cuerpo,
     });
-    if (!res.ok) throw new MoodleError(`HTTP ${res.status} al llamar ${funcion}`, "http");
+    if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Aufruf von ${funcion}`, "http");
     const datos = await res.json();
     if (datos && typeof datos === "object" && "exception" in datos) {
       const e = new MoodleError(limpiarSecretos(`${funcion}: ${datos.message} (${datos.errorcode})`, [this.token]), datos.errorcode);
@@ -79,10 +79,10 @@ export class Moodle {
   }
 
   /**
-   * Igual que llamar() pero guarda el resultado unos minutos, en memoria y por usuario (cada token tiene
-   * su propia instancia). Solo se usa para datos que cambian poco: cursos, estructura del curso, foros,
-   * definición de tareas y cuestionarios, participantes y grupos. Notas, entregas, mensajes y
-   * notificaciones se piden siempre en vivo. Se vacía después de cualquier acción de escritura.
+   * Wie llamar(), merkt sich das Ergebnis aber einige Minuten im Arbeitsspeicher und pro Konto (jedes Token hat
+   * seine eigene Instanz). Nur für Daten, die sich selten ändern: Kurse, Kursaufbau, Foren, Definition von
+   * Aufgaben und Tests, Teilnehmer/innen und Gruppen. Noten, Abgaben, Mitteilungen und Benachrichtigungen
+   * werden immer live abgefragt. Wird nach jeder Schreibaktion geleert.
    */
   async llamarCache(funcion, params = {}, ttlMs = 5 * 60_000) {
     const clave = funcion + JSON.stringify(params);
@@ -107,7 +107,7 @@ export class Moodle {
     return this.llamarCache("core_enrol_get_users_courses", { userid });
   }
 
-  /** Todas las tareas (mod_assign) de los cursos indicados o de todos. */
+  /** Alle Aufgaben (mod_assign) der angegebenen oder aller Kurse. */
   async tareas(cursoIds) {
     const ids = cursoIds?.length ? cursoIds : (await this.cursos()).map((c) => c.id);
     const r = await this.llamarCache("mod_assign_get_assignments", { courseids: ids });
@@ -116,7 +116,7 @@ export class Moodle {
     );
   }
 
-  /** Actividades con fecha (tareas, cuestionarios, foros…) entre ahora-atras y ahora+adelante (segundos). */
+  /** Aktivitäten mit Datum (Aufgaben, Tests, Foren …) zwischen jetzt-atras und jetzt+adelante (Sekunden). */
   async vencimientos({ adelante = 14 * 86400, atras = 0 } = {}) {
     const ahora = Math.floor(Date.now() / 1000);
     const r = await this.llamar("core_calendar_get_action_events_by_timesort", {
@@ -127,13 +127,13 @@ export class Moodle {
     return r.events;
   }
 
-  /** Notificaciones de la campana (más nuevas primero). No las marca como leídas. */
+  /** Benachrichtigungen der Glocke (neueste zuerst). Markiert sie nicht als gelesen. */
   async notificaciones(limite = 20) {
     const { userid } = await this.sitio();
     return this.llamar("message_popup_get_popup_notifications", { useridto: userid, newestfirst: 1, limit: limite, offset: 0 });
   }
 
-  /** Conversaciones de mensajería con su último mensaje. */
+  /** Unterhaltungen mit ihrer letzten Nachricht. */
   async conversaciones(limite = 10) {
     const { userid } = await this.sitio();
     const r = await this.llamar("core_message_get_conversations", { userid, limitnum: limite });
@@ -145,7 +145,7 @@ export class Moodle {
     return this.llamarCache("mod_forum_get_forums_by_courses", { courseids: ids });
   }
 
-  /** Discusiones de los foros indicados creadas o modificadas desde `desde` (timestamp). */
+  /** Diskussionen der angegebenen Foren, die seit `desde` (Zeitstempel) erstellt oder geändert wurden. */
   async discusiones(foros, { desde = 0, porForo = 10 } = {}) {
     const cursos = new Map((await this.cursos()).map((c) => [c.id, c]));
     const listas = await Promise.all(
@@ -155,7 +155,7 @@ export class Moodle {
           const r = await this.llamar("mod_forum_get_forum_discussions", { forumid: f.id, sortorder: 1, page: 0, perpage: porForo });
           return r.discussions
             .filter((d) => Math.max(d.created ?? 0, d.timemodified ?? 0) >= desde)
-            .map((d) => ({ ...d, foro: f.name, foroTipo: f.type, curso: cursos.get(f.course)?.fullname ?? `curso ${f.course}` }));
+            .map((d) => ({ ...d, foro: f.name, foroTipo: f.type, curso: cursos.get(f.course)?.fullname ?? `Kurs ${f.course}` }));
         }),
     );
     return listas.flat().sort((a, b) => Math.max(b.created, b.timemodified) - Math.max(a.created, a.timemodified));
@@ -165,10 +165,10 @@ export class Moodle {
     const ids = cursoIds?.length ? cursoIds : (await this.cursos()).map((c) => c.id);
     const cursos = new Map((await this.cursos()).map((c) => [c.id, c]));
     const r = await this.llamarCache("mod_quiz_get_quizzes_by_courses", { courseids: ids });
-    return r.quizzes.map((q) => ({ ...q, curso: cursos.get(q.course)?.fullname ?? `curso ${q.course}` }));
+    return r.quizzes.map((q) => ({ ...q, curso: cursos.get(q.course)?.fullname ?? `Kurs ${q.course}` }));
   }
 
-  /** Intentos y mejor nota de un cuestionario (si falla alguna llamada, devuelve lo que pudo). */
+  /** Versuche und beste Note eines Tests (scheitert ein Aufruf, kommt zurück, was geklappt hat). */
   async estadoCuestionario(quizid) {
     const [intentos, mejor] = await Promise.all([
       this.llamar("mod_quiz_get_user_quiz_attempts", { quizid, status: "all" }).then((r) => r.attempts).catch(() => null),
@@ -177,42 +177,42 @@ export class Moodle {
     return { intentos, mejor };
   }
 
-  /** Participantes de un curso (opcionalmente de un grupo). Un estudiante solo puede pedir sus propios grupos. */
+  /** Teilnehmer/innen eines Kurses (wahlweise einer Gruppe). Studierende dürfen nur ihre eigenen Gruppen abfragen. */
   async participantes(courseid, groupid) {
     const options = [{ name: "userfields", value: "id,fullname,firstname,lastname,email,lastcourseaccess,roles,groups" }];
     if (groupid) options.push({ name: "groupid", value: groupid });
     return this.llamarCache("core_enrol_get_enrolled_users", { courseid, options });
   }
 
-  /** Mis grupos en un curso. */
+  /** Meine Gruppen in einem Kurs. */
   async misGrupos(courseid) {
     const { userid } = await this.sitio();
     const r = await this.llamarCache("core_group_get_course_user_groups", { courseid, userid });
     return r.groups;
   }
 
-  /** Nombres de todos los grupos visibles del curso (sin integrantes). */
+  /** Namen aller sichtbaren Gruppen des Kurses (ohne Mitglieder). */
   async gruposDelCurso(courseid) {
     const r = await this.llamarCache("core_group_get_groups_for_selector", { courseid }).catch(() => ({ groups: [] }));
     return r.groups.filter((g) => Number(g.id) > 0).map((g) => ({ id: Number(g.id), name: g.name }));
   }
 
-  /** Página de la tarea en Moodle abierta en modo "agregar/editar entrega": el estudiante sube ahí su archivo. */
+  /** Seite der Aufgabe in Moodle im Modus „Abgabe hinzufügen/bearbeiten“: Dort wird die Datei hochgeladen. */
   enlaceEntrega(cmid) {
     return `${this.url}/mod/assign/view.php?id=${cmid}&action=editsubmission`;
   }
 
-  /** URL de archivo con token (pluginfile → webservice/pluginfile). */
+  /** Datei-URL mit Token (pluginfile → webservice/pluginfile). */
   urlArchivo(fileurl) {
     const u = new URL(fileurl.replace("/pluginfile.php", "/webservice/pluginfile.php").replace("/webservice/webservice/", "/webservice/"));
-    // El token solo viaja a este Moodle: nunca a un enlace externo (módulos URL, enlaces en textos…).
+    // Das Token geht nur an dieses Moodle: nie an einen externen Link (URL-Module, Links in Texten …).
     if (u.origin !== new URL(this.url).origin || !u.pathname.includes("/pluginfile.php"))
-      throw new MoodleError("Bloqueado por seguridad: solo se descargan archivos del propio Moodle.", "no_permitida");
+      throw new MoodleError("Aus Sicherheitsgründen gesperrt: Es werden nur Dateien des eigenen Moodle heruntergeladen.", "no_permitida");
     u.searchParams.set("token", this.token);
     return u;
   }
 
-  /** Pantalla móvil de un plugin (la misma que usa la app oficial). Lista cerrada en seguridad.js. */
+  /** Mobile Ansicht eines Plugins (dieselbe wie in der offiziellen App). Geschlossene Liste in seguridad.js. */
   async contenidoMovil(component, method, args = {}) {
     return this.llamar("tool_mobile_get_content", {
       component,
@@ -221,7 +221,7 @@ export class Moodle {
     });
   }
 
-  /** Archivos privados del usuario ("Mis archivos privados" en Moodle), recorriendo carpetas. */
+  /** Eigene Dateien („Meine Dateien“ in Moodle), auch aus Unterordnern. */
   async archivosPrivados(ruta = "/", profundidad = 0) {
     const { userid } = await this.sitio();
     const r = await this.llamar("core_files_get_files", {
@@ -236,28 +236,28 @@ export class Moodle {
     return salida;
   }
 
-  /** Secciones y módulos de un curso (con caché). */
+  /** Abschnitte und Module eines Kurses (zwischengespeichert). */
   async contenidosCurso(courseid) {
     return this.llamarCache("core_course_get_contents", { courseid });
   }
 
-  /** Descarga un archivo de Moodle a memoria (sin guardarlo en disco). */
+  /** Lädt eine Moodle-Datei in den Arbeitsspeicher (ohne sie auf der Festplatte zu speichern). */
   async bajar(fileurl) {
     const res = await fetch(this.urlArchivo(fileurl));
-    if (!res.ok) throw new MoodleError(`HTTP ${res.status} al descargar el archivo`, "http");
+    if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Herunterladen der Datei`, "http");
     if ((res.headers.get("content-type") ?? "").includes("application/json")) {
       const err = await res.json();
-      throw new MoodleError(`No se pudo descargar: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
+      throw new MoodleError(`Herunterladen fehlgeschlagen: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
     }
     return Buffer.from(await res.arrayBuffer());
   }
 
   /**
-   * Sube archivos al área de borrador privada del usuario (nadie más la ve).
-   * Devuelve el itemid del borrador, que luego se adjunta a una entrega o publicación.
+   * Lädt Dateien in den privaten Entwurfsbereich des Kontos (niemand sonst sieht ihn).
+   * Liefert die itemid des Entwurfs, die danach an eine Abgabe oder einen Beitrag angehängt wird.
    */
   async subirBorrador(archivos, itemid = 0) {
-    if (!this.escritura) throw new MoodleError("Bloqueado por seguridad: subir archivos requiere el modo escritura.", "no_permitida");
+    if (!this.escritura) throw new MoodleError("Aus Sicherheitsgründen gesperrt: Das Hochladen von Dateien erfordert den Schreibmodus.", "no_permitida");
     for (const { nombre, datos } of archivos) {
       const form = new FormData();
       form.append("token", this.token);
@@ -266,9 +266,9 @@ export class Moodle {
       form.append("filepath", "/");
       form.append("file_1", new Blob([datos]), nombre);
       const res = await fetch(`${this.url}/webservice/upload.php`, { method: "POST", body: form });
-      if (!res.ok) throw new MoodleError(`HTTP ${res.status} al subir ${nombre}`, "http");
+      if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Hochladen von ${nombre}`, "http");
       const r = await res.json();
-      if (!Array.isArray(r) || r.error) throw new MoodleError(`No se pudo subir ${nombre}: ${r.error ?? JSON.stringify(r)}`, r.errorcode ?? "upload");
+      if (!Array.isArray(r) || r.error) throw new MoodleError(`Hochladen fehlgeschlagen: ${nombre}: ${r.error ?? JSON.stringify(r)}`, r.errorcode ?? "upload");
       itemid = r[0].itemid;
     }
     return itemid;
@@ -276,11 +276,11 @@ export class Moodle {
 
   async descargar(fileurl, nombre) {
     const res = await fetch(this.urlArchivo(fileurl));
-    if (!res.ok) throw new MoodleError(`HTTP ${res.status} al descargar el archivo`, "http");
+    if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Herunterladen der Datei`, "http");
     const tipo = res.headers.get("content-type") ?? "";
     if (tipo.includes("application/json")) {
       const err = await res.json();
-      throw new MoodleError(`No se pudo descargar: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
+      throw new MoodleError(`Herunterladen fehlgeschlagen: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
     }
     const datos = Buffer.from(await res.arrayBuffer());
     const carpeta = process.env.MOODLE_DESCARGAS || join(homedir(), "Downloads", "moodle-student-bridge");
@@ -293,13 +293,13 @@ export class Moodle {
   }
 }
 
-// ---------- utilidades de formato ----------
+// ---------- Hilfen zur Formatierung ----------
 
 const TZ = () => process.env.MOODLE_TZ || undefined;
 
 export function fecha(ts) {
-  if (!ts) return "sin fecha";
-  return new Date(ts * 1000).toLocaleString("es", {
+  if (!ts) return "ohne Datum";
+  return new Date(ts * 1000).toLocaleString("de", {
     timeZone: TZ(),
     weekday: "long",
     day: "numeric",
@@ -314,38 +314,38 @@ export function faltan(ts) {
   if (!ts) return "";
   const min = Math.round((ts * 1000 - Date.now()) / 60_000);
   const abs = Math.abs(min);
-  const txt = abs < 60 ? `${abs} min` : abs < 48 * 60 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} días`;
-  return min >= 0 ? `faltan ${txt}` : `venció hace ${txt}`;
+  const txt = abs < 60 ? `${abs} min` : abs < 48 * 60 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} ${min < 0 ? "Tagen" : "Tage"}`;
+  return min >= 0 ? `noch ${txt}` : `überfällig seit ${txt}`;
 }
 
-/** "hace 13 h", "hace 4 días", "nunca" */
+/** „vor 13 h“, „vor 4 Tagen“, „nie“ */
 export function hace(ts, ahora = Date.now() / 1000) {
-  if (!ts) return "nunca";
+  if (!ts) return "nie";
   const min = Math.max(0, Math.round((ahora - ts) / 60));
-  if (min < 1) return "ahora";
-  if (min < 60) return `hace ${min} min`;
-  if (min < 48 * 60) return `hace ${Math.round(min / 60)} h`;
-  return `hace ${Math.round(min / 1440)} días`;
+  if (min < 1) return "gerade eben";
+  if (min < 60) return `vor ${min} min`;
+  if (min < 48 * 60) return `vor ${Math.round(min / 60)} h`;
+  return `vor ${Math.round(min / 1440)} Tagen`;
 }
 
 const ROLES = {
-  editingteacher: "Profesor",
-  teacher: "Profesor (sin edición)",
-  student: "Estudiante",
-  manager: "Gestor",
-  guest: "Invitado",
+  editingteacher: "Trainer/in",
+  teacher: "Trainer/in ohne Bearbeitungsrecht",
+  student: "Student/in",
+  manager: "Manager/in",
+  guest: "Gast",
 };
 export const nombreRol = (r) => r.name || ROLES[r.shortname] || r.shortname;
 export const esProfesor = (u) => (u.roles ?? []).some((r) => /teacher|manager/.test(r.shortname));
 
-const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", uuml: "ü", iquest: "¿", iexcl: "¡", ndash: "–", mdash: "—", laquo: "«", raquo: "»", hellip: "…", deg: "°", ordm: "º", ordf: "ª" };
+const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", uuml: "ü", auml: "ä", ouml: "ö", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", bdquo: "„", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", sbquo: "‚", euro: "€", sect: "§", times: "×", middot: "·", bull: "•", shy: "", iquest: "¿", iexcl: "¡", ndash: "–", mdash: "—", laquo: "«", raquo: "»", hellip: "…", deg: "°", ordm: "º", ordf: "ª" };
 
-/** HTML → texto legible (listas, tablas y párrafos conservan su forma básica). */
+/** HTML → lesbarer Text (Listen, Tabellen und Absätze behalten ihre Grundform). */
 export function htmlATexto(html = "") {
   return html
     .replace(/\r/g, "")
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
-    // celdas de tabla en una sola línea: "a | b | c"
+    // Tabellenzellen in einer Zeile: „a | b | c“
     .replace(/<(td|th)[^>]*>([\s\S]*?)<\/\1>\s*/gi, (_, __, c) => `${c.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()} | `)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<li[^>]*>/gi, "\n- ")
@@ -368,12 +368,12 @@ export function htmlATexto(html = "") {
     .trim();
 }
 
-/** Texto corto de una línea (para listas): sin las filas separadoras de las tablas. */
+/** Kurzer einzeiliger Text (für Listen): ohne die Trennzeilen der Tabellen. */
 export function extracto(html, max) {
   return htmlATexto(html).split("\n").filter((l) => !/^\|[\s:|-]+\|$/.test(l)).join(" ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-/** "a | b |" (una fila por línea) → tabla Markdown con encabezado, para que el chat y los widgets la dibujen. */
+/** „a | b |“ (eine Zeile pro Reihe) → Markdown-Tabelle mit Kopfzeile, damit Chat und Widgets sie zeichnen. */
 function tablaMarkdown(bloque) {
   const filas = bloque.replace(/\n$/, "").split("\n").map((l) => l.replace(/\| *$/, "").split("|").map((c) => c.trim())).filter((f) => f.some(Boolean));
   if (!filas.length) return "";
@@ -382,7 +382,7 @@ function tablaMarkdown(bloque) {
   return [linea(filas[0]), linea(Array(n).fill("---")), ...filas.slice(1).map(linea)].join("\n");
 }
 
-/** Texto de un .docx o .pptx (ambos son ZIP con XML). Devuelve null si no es ninguno. */
+/** Text aus .docx oder .pptx (beides ZIP mit XML). Liefert null, wenn es keins von beiden ist. */
 export function textoOffice(datos, nombre = "") {
   let zip;
   try {
@@ -390,8 +390,8 @@ export function textoOffice(datos, nombre = "") {
   } catch {
     return null;
   }
-  // Solo el contenido de las etiquetas de texto (w:t, a:t y m:t de ecuaciones); el resto del XML
-  // (posiciones de dibujos, estilos…) se ignora. Un párrafo por línea.
+  // Nur der Inhalt der Text-Tags (w:t, a:t und m:t in Formeln); der Rest des XML
+  // (Zeichnungspositionen, Formatvorlagen …) wird ignoriert. Ein Absatz pro Zeile.
   const xmlATexto = (xml, tagTexto, tagParrafo) =>
     xml
       .split(`</${tagParrafo}>`)
@@ -416,7 +416,7 @@ export function textoOffice(datos, nombre = "") {
     const texto = diapositivas
       .map(([ruta, n]) => {
         const notas = zip[`ppt/notesSlides/notesSlide${n}.xml`] ? xmlATexto(leer(`ppt/notesSlides/notesSlide${n}.xml`), "a:t", "a:p") : "";
-        return `--- Diapositiva ${n} ---\n${xmlATexto(leer(ruta), "a:t", "a:p")}${notas ? `\n[Notas] ${notas}` : ""}`;
+        return `--- Folie ${n} ---\n${xmlATexto(leer(ruta), "a:t", "a:p")}${notas ? `\n[Notizen] ${notas}` : ""}`;
       })
       .join("\n\n");
     return { tipo: "pptx", texto };
@@ -428,7 +428,7 @@ export function textoOffice(datos, nombre = "") {
 const entidadesXml = (s) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, "&");
 
-/** Excel → Markdown: una tabla por hoja (la primera fila con datos hace de encabezado). */
+/** Excel → Markdown: eine Tabelle pro Blatt (die erste Zeile mit Daten dient als Kopfzeile). */
 function textoXlsx(zip, maxFilas = 500) {
   const leer = (r) => (zip[r] ? strFromU8(zip[r]) : "");
   const compartidas = [...leer("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
@@ -457,14 +457,14 @@ function textoXlsx(zip, maxFilas = 500) {
         }
         return Array.from(celdas, (x) => x ?? "");
       }).filter((f) => f.some((x) => x));
-      const titulo = `## Hoja: ${nombres[i] ?? n}`;
-      if (!filas.length) return `${titulo}\n\n(vacía)`;
-      // Columnas vacías a la izquierda (tablas que empiezan en B o C) no aportan nada.
+      const titulo = `## Blatt: ${nombres[i] ?? n}`;
+      if (!filas.length) return `${titulo}\n\n(leer)`;
+      // Leere Spalten links (Tabellen, die in B oder C beginnen) bringen nichts.
       const desde = Math.min(...filas.map((f) => f.findIndex((x) => x)));
       const ancho = Math.max(...filas.map((f) => f.length)) - desde;
       const linea = (f) => `| ${Array.from({ length: ancho }, (_, j) => f[desde + j] ?? "").join(" | ")} |`;
       const [cab, ...resto] = filas;
-      const extra = todas.length > maxFilas ? `\n\n[Solo las primeras ${maxFilas} filas de ${todas.length}]` : "";
+      const extra = todas.length > maxFilas ? `\n\n[Nur die ersten ${maxFilas} Zeilen von ${todas.length}]` : "";
       return [titulo, "", linea(cab), `|${" --- |".repeat(ancho)}`, ...resto.map(linea)].join("\n") + extra;
     })
     .join("\n\n");

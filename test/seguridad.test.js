@@ -19,15 +19,15 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---------------- funciones permitidas
 
-test("lista de funciones: lectura siempre, escritura solo con el modo activado, el resto nunca", () => {
+test("Funktionsliste: Lesen immer, Schreiben nur mit aktivem Modus, der Rest nie", () => {
   assert.equal(motivoFuncionNoPermitida("mod_assign_get_assignments"), null);
-  assert.match(motivoFuncionNoPermitida("mod_assign_save_submission"), /modo escritura está desactivado/);
+  assert.match(motivoFuncionNoPermitida("mod_assign_save_submission"), /Schreibmodus ist ausgeschaltet/);
   assert.equal(motivoFuncionNoPermitida("mod_assign_save_submission", { escritura: true }), null);
   for (const f of ["core_user_update_users", "mod_assign_view_assign", "core_course_view_course", "x"])
-    assert.match(motivoFuncionNoPermitida(f, { escritura: true }), /no está en la lista/);
+    assert.match(motivoFuncionNoPermitida(f, { escritura: true }), /steht nicht auf der Liste/);
 });
 
-test("ninguna función de lectura modifica datos ni marca actividades como vistas", () => {
+test("keine Lesefunktion ändert Daten oder markiert Aktivitäten als angesehen", () => {
   for (const f of FUNCIONES_LECTURA) {
     if (/_can_/.test(f)) continue; // solo consultan permisos
     assert.doesNotMatch(f, /_(view|save|submit|update|delete|add|send|remove|start|process|mark|set|create)_/, f);
@@ -35,7 +35,7 @@ test("ninguna función de lectura modifica datos ni marca actividades como vista
   }
 });
 
-test("Moodle.llamar bloquea la escritura ANTES de enviar nada a la red", async () => {
+test("Moodle.llamar blockiert das Schreiben, BEVOR etwas ins Netz geht", async () => {
   let llamadas = 0;
   globalThis.fetch = async () => {
     llamadas++;
@@ -43,14 +43,14 @@ test("Moodle.llamar bloquea la escritura ANTES de enviar nada a la red", async (
   };
   const m = new Moodle({ url: "https://m.test", token: "t" });
   await assert.rejects(m.llamar("mod_assign_remove_submission", { userid: 1, assignid: 2 }), (e) => e instanceof MoodleError && e.codigo === "no_permitida");
-  await assert.rejects(m.llamar("core_user_update_users"), /no está en la lista/);
-  await assert.rejects(m.subirBorrador([{ nombre: "a.zip", datos: Buffer.from("x") }]), /modo escritura/);
+  await assert.rejects(m.llamar("core_user_update_users"), /steht nicht auf der Liste/);
+  await assert.rejects(m.subirBorrador([{ nombre: "a.zip", datos: Buffer.from("x") }]), /Schreibmodus/);
   assert.equal(llamadas, 0);
 });
 
 // ---------------- archivos que nunca se suben
 
-test("archivos sensibles bloqueados", () => {
+test("sensible Dateien gesperrt", () => {
   const bloqueados = [
     join(H, ".ssh", "id_rsa"),
     join(H, "Documents", "id_ed25519"),
@@ -73,7 +73,7 @@ test("archivos sensibles bloqueados", () => {
   for (const r of bloqueados) assert.ok(motivoArchivoBloqueado(r), `debería bloquear ${r}`);
 });
 
-test("archivos normales permitidos", () => {
+test("normale Dateien erlaubt", () => {
   const permitidos = [
     join(H, "Documents", "GuiaAPE6.zip"),
     join(H, "Desktop", "informe final.pdf"),
@@ -84,19 +84,19 @@ test("archivos normales permitidos", () => {
   for (const r of permitidos) assert.equal(motivoArchivoBloqueado(r), null, `debería permitir ${r}`);
 });
 
-test("leerArchivosLocales rechaza secretos y acepta archivos normales", async () => {
+test("leerArchivosLocales lehnt Geheimnisse ab und nimmt normale Dateien an", async () => {
   const d = await mkdtemp(join(tmpdir(), "msb-seg-"));
   await writeFile(join(d, "tarea.zip"), "zip");
   await writeFile(join(d, ".env"), "MOODLE_TOKEN=x");
   await mkdir(join(d, ".ssh"));
   await writeFile(join(d, ".ssh", "notas.txt"), "x");
   assert.equal((await leerArchivosLocales([join(d, "tarea.zip")]))[0].nombre, "tarea.zip");
-  await assert.rejects(leerArchivosLocales([join(d, ".env")]), /por seguridad/);
-  await assert.rejects(leerArchivosLocales([join(d, ".ssh", "notas.txt")]), /carpeta oculta/);
-  await assert.rejects(leerArchivosLocales([join(d, "tarea.zip"), join(d, ".env")]), /por seguridad/);
+  await assert.rejects(leerArchivosLocales([join(d, ".env")]), /aus Sicherheitsgründen/);
+  await assert.rejects(leerArchivosLocales([join(d, ".ssh", "notas.txt")]), /versteckten Ordner/);
+  await assert.rejects(leerArchivosLocales([join(d, "tarea.zip"), join(d, ".env")]), /aus Sicherheitsgründen/);
 });
 
-test("leerArchivosLocales no se deja engañar con un enlace simbólico a un secreto", async (t) => {
+test("leerArchivosLocales lässt sich nicht von einem symbolischen Link auf ein Geheimnis täuschen", async (t) => {
   const d = await mkdtemp(join(tmpdir(), "msb-link-"));
   await mkdir(join(d, ".ssh"));
   await writeFile(join(d, ".ssh", "id_rsa"), "CLAVE PRIVADA");
@@ -106,12 +106,12 @@ test("leerArchivosLocales no se deja engañar con un enlace simbólico a un secr
     t.skip("el sistema no permite crear enlaces simbólicos sin privilegios");
     return;
   }
-  await assert.rejects(leerArchivosLocales([join(d, "tarea.zip")]), /por seguridad/);
+  await assert.rejects(leerArchivosLocales([join(d, "tarea.zip")]), /aus Sicherheitsgründen/);
 });
 
 // ---------------- limpieza del token
 
-test("limpiarSecretos oculta el token en cualquier forma", () => {
+test("limpiarSecretos verbirgt das Token in jeder Form", () => {
   const tok = "0123456789abcdef0123456789abcdef";
   const t = limpiarSecretos(
     `token ${tok} · https://m.test/webservice/pluginfile.php/1/a.pdf?forcedownload=1&token=${tok} · wstoken=abc123xyz · moodlemobile://token=OTQ2NGYzNzE4MGEx==`,
@@ -120,12 +120,12 @@ test("limpiarSecretos oculta el token en cualquier forma", () => {
   assert.ok(!t.includes(tok));
   assert.ok(!t.includes("abc123xyz"));
   assert.ok(!t.includes("OTQ2NGYz"));
-  assert.match(t, /token=\[oculto\]/);
+  assert.match(t, /token=\[verborgen\]/);
   assert.equal(limpiarSecretos("sin secretos", [tok]), "sin secretos");
   assert.equal(limpiarSecretos("corto abc", ["abc"]), "corto abc", "no reemplaza secretos demasiado cortos");
 });
 
-test("los errores de Moodle no filtran el token", async () => {
+test("Fehler von Moodle verraten das Token nicht", async () => {
   const tok = "fedcba9876543210fedcba9876543210";
   globalThis.fetch = async () => Response.json({ exception: "x", errorcode: "e", message: `fallo con wstoken=${tok}` });
   const m = new Moodle({ url: "https://m.test", token: tok });

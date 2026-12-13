@@ -1,15 +1,15 @@
-// Reglas de seguridad centralizadas (fáciles de auditar):
-//  1. Qué funciones de Moodle se pueden llamar en cada modo (lista cerrada).
-//  2. Qué archivos locales NUNCA se pueden subir a Moodle.
-//  3. Limpieza del token en cualquier texto que salga hacia el cliente.
+// Zentrale Sicherheitsregeln (leicht zu prüfen):
+//  1. Welche Moodle-Funktionen in welchem Modus aufgerufen werden dürfen (geschlossene Liste).
+//  2. Welche lokalen Dateien NIE zu Moodle hochgeladen werden dürfen.
+//  3. Entfernen des Tokens aus jedem Text, der an den Client geht.
 
 import { homedir } from "node:os";
 import { basename, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// ------------------------------------------------------------------ 1. funciones permitidas
+// ------------------------------------------------------------------ 1. erlaubte Funktionen
 
-/** Solo lectura. No incluye funciones view_* (marcan actividades como vistas/completadas). */
+/** Nur Lesen. Ohne view_*-Funktionen (die Aktivitäten als angesehen/abgeschlossen markieren). */
 export const FUNCIONES_LECTURA = new Set([
   "core_webservice_get_site_info",
   "core_enrol_get_users_courses",
@@ -33,18 +33,18 @@ export const FUNCIONES_LECTURA = new Set([
   "core_message_message_search_users",
   "core_group_get_course_user_groups",
   "core_group_get_groups_for_selector",
-  // Fase 2
-  "mod_quiz_get_attempt_review", // solo intentos ya terminados (se comprueba antes)
+  // Phase 2
+  "mod_quiz_get_attempt_review", // nur schon beendete Versuche (wird vorher geprüft)
   "mod_quiz_get_combined_review_options",
   "core_course_get_updates_since",
-  // Fase 3
+  // Phase 3
   "core_calendar_get_calendar_events",
   "core_calendar_get_calendar_export_token",
   "gradereport_overview_get_course_grades",
-  "core_message_get_conversation_messages", // no marca como leído
+  "core_message_get_conversation_messages", // markiert nichts als gelesen
 ]);
 
-/** Funciones que modifican Moodle: solo con el modo escritura activado. */
+/** Funktionen, die Moodle verändern: nur mit aktiviertem Schreibmodus. */
 export const FUNCIONES_ESCRITURA = new Set([
   "core_files_get_unused_draft_itemid",
   "mod_assign_start_submission",
@@ -60,9 +60,9 @@ export const FUNCIONES_ESCRITURA = new Set([
 ]);
 
 /**
- * tool_mobile_get_content ejecuta "pantallas móviles" de cualquier plugin, así que se restringe a una
- * lista cerrada de componente + método. Los argumentos que hacen que la pantalla GUARDE algo
- * (p. ej. `status` en asistencia) exigen el modo escritura.
+ * tool_mobile_get_content führt „mobile Ansichten“ beliebiger Plugins aus, deshalb ist es auf eine geschlossene
+ * Liste aus Komponente + Methode beschränkt. Argumente, mit denen die Ansicht etwas SPEICHERT
+ * (z. B. `status` bei der Anwesenheit), verlangen den Schreibmodus.
  */
 const CONTENIDO_MOVIL = {
   mod_attendance: {
@@ -74,17 +74,17 @@ const CONTENIDO_MOVIL = {
 
 function motivoContenidoMovil(params = {}, escritura) {
   const regla = CONTENIDO_MOVIL[params.component];
-  if (!regla) return `tool_mobile_get_content solo está permitido para: ${Object.keys(CONTENIDO_MOVIL).join(", ")}.`;
-  if (!regla.metodos.has(params.method)) return `Método "${params.method}" de ${params.component} no permitido.`;
+  if (!regla) return `tool_mobile_get_content ist nur erlaubt für: ${Object.keys(CONTENIDO_MOVIL).join(", ")}.`;
+  if (!regla.metodos.has(params.method)) return `Methode „${params.method}“ von ${params.component} nicht erlaubt.`;
   const nombres = (params.args ?? []).map((a) => a?.name);
   if (nombres.some((n) => regla.argsEscritura.has(n))) {
-    if (!escritura) return `Marcar o guardar en ${params.component} modifica Moodle y el modo escritura está desactivado.`;
-    if (params.method !== regla.metodoEscritura) return "Combinación de método y argumentos no permitida.";
+    if (!escritura) return `Erfassen oder Speichern in ${params.component} verändert Moodle, und der Schreibmodus ist ausgeschaltet.`;
+    if (params.method !== regla.metodoEscritura) return "Kombination aus Methode und Argumenten nicht erlaubt.";
   }
   return null;
 }
 
-/** Cuestionarios en curso: SOLO con el modo restringido (triple llave, ver restringido.js). */
+/** Laufende Tests: NUR im eingeschränkten Modus (dreifach gesichert, siehe restringido.js). */
 export const FUNCIONES_RESTRINGIDO = new Set([
   "mod_quiz_get_quiz_access_information",
   "mod_quiz_get_attempt_access_information",
@@ -95,23 +95,23 @@ export const FUNCIONES_RESTRINGIDO = new Set([
   "mod_quiz_process_attempt",
 ]);
 
-/** Devuelve null si se permite, o el motivo del rechazo. */
+/** Liefert null, wenn es erlaubt ist, sonst den Grund der Ablehnung. */
 export function motivoFuncionNoPermitida(funcion, { escritura = false, restringido = false, params } = {}) {
   if (funcion === "tool_mobile_get_content") return motivoContenidoMovil(params, escritura);
-  // Solo lectura de "Mis archivos privados" (no de otras áreas de archivos).
+  // Nur Lesen von „Meine Dateien“ (keine anderen Dateibereiche).
   if (funcion === "core_files_get_files")
-    return params?.component === "user" && params?.filearea === "private" ? null : "core_files_get_files solo está permitido para tus archivos privados.";
+    return params?.component === "user" && params?.filearea === "private" ? null : "core_files_get_files ist nur für deine eigenen Dateien erlaubt.";
   if (FUNCIONES_LECTURA.has(funcion)) return null;
-  if (FUNCIONES_ESCRITURA.has(funcion)) return escritura ? null : `"${funcion}" modifica Moodle y el modo escritura está desactivado.`;
-  if (FUNCIONES_RESTRINGIDO.has(funcion)) return restringido ? null : `"${funcion}" solo está disponible en el modo restringido (desactivado).`;
-  return `"${funcion}" no está en la lista de funciones permitidas de moodle-student-bridge.`;
+  if (FUNCIONES_ESCRITURA.has(funcion)) return escritura ? null : `„${funcion}“ verändert Moodle, und der Schreibmodus ist ausgeschaltet.`;
+  if (FUNCIONES_RESTRINGIDO.has(funcion)) return restringido ? null : `„${funcion}“ gibt es nur im eingeschränkten Modus (ausgeschaltet).`;
+  return `„${funcion}“ steht nicht auf der Liste erlaubter Funktionen von moodle-student-bridge.`;
 }
 
-// ------------------------------------------------------------------ 2. archivos que nunca se suben
+// ------------------------------------------------------------------ 2. Dateien, die nie hochgeladen werden
 
 const RAIZ_PROYECTO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Nombres de archivo que suelen contener secretos. */
+/** Dateinamen, die oft Geheimnisse enthalten. */
 const NOMBRES_SECRETOS = [
   /^\.env(\..*)?$/i,
   /^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/i,
@@ -120,10 +120,10 @@ const NOMBRES_SECRETOS = [
   /^\.?(npmrc|netrc|git-credentials|pgpass|htpasswd)$/i,
   /^\.claude\.json(\..*)?$/i,
   /^historial\.jsonl$/i,
-  /^(login data|cookies|web data)$/i, // perfiles de navegador
+  /^(login data|cookies|web data)$/i, // Browserprofile
 ];
 
-/** Carpetas protegidas (además de cualquier carpeta oculta). */
+/** Geschützte Ordner (zusätzlich zu jedem versteckten Ordner). */
 function carpetasProtegidas() {
   const h = homedir();
   return [
@@ -136,7 +136,7 @@ function carpetasProtegidas() {
   ];
 }
 
-/** AppData\Local está protegido salvo su carpeta Temp (donde se suelen generar archivos). */
+/** AppData\Local ist geschützt, außer dem Ordner Temp (dort werden oft Dateien erzeugt). */
 function enAppDataLocalNoTemp(ruta) {
   const local = resolve(homedir(), "AppData", "Local");
   return dentroDe(ruta, local) && !dentroDe(ruta, resolve(local, "Temp"));
@@ -150,29 +150,29 @@ export function dentroDe(ruta, carpeta) {
 }
 
 /**
- * Motivo por el que un archivo local NO puede subirse a Moodle, o null si está permitido.
- * Recibe la ruta real (symlinks ya resueltos) para que no se pueda esquivar con enlaces.
+ * Grund, warum eine lokale Datei NICHT zu Moodle hochgeladen werden darf, oder null, wenn es erlaubt ist.
+ * Erwartet den echten Pfad (symbolische Links schon aufgelöst), damit man es nicht mit Links umgehen kann.
  */
 export function motivoArchivoBloqueado(rutaReal) {
   const ruta = resolve(rutaReal);
   const nombre = basename(ruta);
-  if (NOMBRES_SECRETOS.some((re) => re.test(nombre))) return `"${nombre}" parece contener credenciales o claves.`;
+  if (NOMBRES_SECRETOS.some((re) => re.test(nombre))) return `„${nombre}“ enthält offenbar Zugangsdaten oder Schlüssel.`;
   const partes = ruta.split(/[\\/]+/).filter(Boolean);
   if (partes.some((p) => p.startsWith(".") && p !== "." && p !== ".."))
-    return "Está dentro de una carpeta oculta o es un archivo oculto (ej. .ssh, .config, .git).";
-  for (const c of carpetasProtegidas()) if (dentroDe(ruta, c)) return `Está en una carpeta protegida (${c}).`;
-  if (enAppDataLocalNoTemp(ruta)) return "Está en datos de aplicaciones (AppData\\Local).";
+    return "Liegt in einem versteckten Ordner oder ist eine versteckte Datei (z. B. .ssh, .config, .git).";
+  for (const c of carpetasProtegidas()) if (dentroDe(ruta, c)) return `Liegt in einem geschützten Ordner (${c}).`;
+  if (enAppDataLocalNoTemp(ruta)) return "Liegt in Programmdaten (AppData\\Local).";
   return null;
 }
 
-// ------------------------------------------------------------------ 3. limpieza de secretos
+// ------------------------------------------------------------------ 3. Entfernen von Geheimnissen
 
-/** Reemplaza el token (y cualquier parámetro token=/wstoken=) por [oculto]. */
+/** Ersetzt das Token (und jeden Parameter token=/wstoken=) durch [verborgen]. */
 export function limpiarSecretos(texto, secretos = []) {
   if (typeof texto !== "string" || !texto) return texto;
   let t = texto;
-  for (const s of secretos) if (s && s.length >= 8) t = t.split(s).join("[oculto]");
+  for (const s of secretos) if (s && s.length >= 8) t = t.split(s).join("[verborgen]");
   return t
-    .replace(/(\b(?:ws)?token=)[^&\s"'<>]+/gi, "$1[oculto]")
-    .replace(/(moodlemobile:\/\/token=)[A-Za-z0-9+/=]+/gi, "$1[oculto]");
+    .replace(/(\b(?:ws)?token=)[^&\s"'<>]+/gi, "$1[verborgen]")
+    .replace(/(moodlemobile:\/\/token=)[A-Za-z0-9+/=]+/gi, "$1[verborgen]");
 }

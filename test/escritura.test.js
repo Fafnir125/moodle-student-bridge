@@ -78,48 +78,48 @@ const nombres = () => llamadas.map((l) => l.fn).filter((f) => !/site_info|get_us
 
 // ---------------- confirmaciones
 
-test("Confirmaciones: un solo uso, caducan y no distinguen mayúsculas", () => {
+test("Confirmaciones: nur einmal nutzbar, laufen ab, Groß-/Kleinschreibung egal", () => {
   let t = 0;
   const c = new Confirmaciones(() => t);
   const cod = c.crear({ tipo: "x" });
   assert.match(cod, /^[A-Z2-9]{6}$/);
   assert.equal(c.tomar(cod.toLowerCase()).tipo, "x");
-  assert.throws(() => c.tomar(cod), /desconocido o ya usado/);
+  assert.throws(() => c.tomar(cod), /unbekannt oder schon benutzt/);
   const cod2 = c.crear({ tipo: "y" });
   t = 11 * 60_000;
-  assert.throws(() => c.tomar(cod2), /caducó/);
+  assert.throws(() => c.tomar(cod2), /abgelaufen/);
 });
 
 // ---------------- reglas
 
-test("tiposPermitidos expande grupos de Moodle", () => {
+test("tiposPermitidos löst Moodle-Gruppen auf", () => {
   const t = tiposPermitidos("archive,.pdf");
   assert.ok(t.extensiones.has(".zip") && t.extensiones.has(".rar") && t.extensiones.has(".pdf"));
   assert.equal(tiposPermitidos(""), null);
   assert.deepEqual(tiposPermitidos("raro_grupo").desconocidos, ["raro_grupo"]);
 });
 
-test("analizarTarea: sin entrega en línea (caso 'Sellos 2')", async () => {
+test("analizarTarea: ohne Online-Abgabe (Fall 'Sellos 2')", async () => {
   escenario.tarea = tareaBase({ configs: [{ subtype: "assignsubmission", plugin: "comments", name: "enabled", value: "1" }] });
   escenario.estado = estado({ submissionsenabled: false, canedit: false });
   const a = await analizarTarea(m(), escenario.tarea, AHORA);
-  assert.match(a.disponibilidad, /no requiere que envíes nada/);
+  assert.match(a.disponibilidad, /online nichts abgeben/);
   assert.equal(a.bloqueos.length, 1);
 });
 
-test("analizarTarea: abierta y editable (caso 'Guía APE 6')", async () => {
+test("analizarTarea: offen und bearbeitbar (Fall 'Guía APE 6')", async () => {
   const a = await analizarTarea(m(), escenario.tarea, AHORA);
   assert.deepEqual(a.bloqueos, []);
-  assert.match(a.disponibilidad, /Abierta/);
-  assert.ok(a.avisos.some((x) => /NO usa borradores/.test(x)));
+  assert.match(a.disponibilidad, /Offen/);
+  assert.ok(a.avisos.some((x) => /nutzt KEINE Entwürfe/.test(x)));
 });
 
-test("analizarTarea: cerrada, bloqueada, aún no abre y enviada sin poder editar", async () => {
+test("analizarTarea: geschlossen, gesperrt, noch nicht offen und abgegeben ohne Bearbeitung", async () => {
   const casos = [
-    [tareaBase({ cutoffdate: AHORA - 1 }), estado(), /Cerrada/],
-    [tareaBase(), estado({ locked: true }), /bloqueó/],
-    [tareaBase({ allowsubmissionsfromdate: AHORA + 3600 }), estado(), /Aún no se puede/],
-    [tareaBase({ submissiondrafts: 1 }), estado({ status: "submitted", canedit: false }), /solo el profesor puede reabrirla/],
+    [tareaBase({ cutoffdate: AHORA - 1 }), estado(), /Geschlossen/],
+    [tareaBase(), estado({ locked: true }), /gesperrt/],
+    [tareaBase({ allowsubmissionsfromdate: AHORA + 3600 }), estado(), /noch nicht möglich/],
+    [tareaBase({ submissiondrafts: 1 }), estado({ status: "submitted", canedit: false }), /nur die Lehrperson kann sie wieder öffnen/],
   ];
   for (const [t, e, re] of casos) {
     escenario.tarea = t;
@@ -129,76 +129,76 @@ test("analizarTarea: cerrada, bloqueada, aún no abre y enviada sin poder editar
   }
 });
 
-test("analizarTarea: avisa entrega tardía, grupal, calificada y tiempo límite", async () => {
+test("analizarTarea: warnt bei verspätet, Gruppe, bewertet und Zeitbegrenzung", async () => {
   escenario.tarea = tareaBase({ duedate: AHORA - 60, cutoffdate: 0, teamsubmission: 1, timelimit: 1800, requiresubmissionstatement: 1, submissionstatement: "Es mi trabajo" });
   escenario.estado = estado({ graded: true });
   escenario.estado.lastattempt.usergroups = [3];
   escenario.estado.lastattempt.teamsubmission = escenario.estado.lastattempt.submission;
   const a = await analizarTarea(m(), escenario.tarea, AHORA);
   const txt = a.avisos.join("\n");
-  for (const re of [/TARDÍA/, /GRUPAL/, /YA FUE CALIFICADA/, /INICIA el temporizador/, /Es mi trabajo/]) assert.match(txt, re);
+  for (const re of [/VERSPÄTETE/, /GRUPPENABGABE/, /SCHON BEWERTET/, /STARTET die Zeit/, /Es mi trabajo/]) assert.match(txt, re);
   assert.deepEqual(a.bloqueos, []);
 });
 
-test("validarContenido: cantidad, tipo, tamaño, vacío y reemplazo", async () => {
+test("validarContenido: Anzahl, Typ, Größe, leer und Ersetzen", async () => {
   const a = await analizarTarea(m(), escenario.tarea, AHORA);
   a.archivosActuales = [{ filename: "viejo.zip", filesize: 10 }];
   const v1 = validarContenido(a, { archivosNuevos: [{ nombre: "a.txt", tamano: 5 }, { nombre: "b.zip", tamano: 0 }] });
-  assert.match(v1.problemas.join(" "), /máximo 1/);
-  assert.match(v1.problemas.join(" "), /\.txt no permitido/);
-  assert.match(v1.problemas.join(" "), /vacío/);
+  assert.match(v1.problemas.join(" "), /höchstens 1/);
+  assert.match(v1.problemas.join(" "), /\.txt nicht erlaubt/);
+  assert.match(v1.problemas.join(" "), /leer/);
   const v2 = validarContenido(a, { archivosNuevos: [{ nombre: "n.zip", tamano: 2_000_000 }] });
-  assert.match(v2.problemas.join(" "), /pesa/);
+  assert.match(v2.problemas.join(" "), /zu groß/);
   const v3 = validarContenido(a, { archivosNuevos: [{ nombre: "n.zip", tamano: 100 }] });
   assert.deepEqual(v3.problemas, []);
-  assert.match(v3.avisos.join(" "), /ELIMINARÁN.*viejo\.zip/);
+  assert.match(v3.avisos.join(" "), /GELÖSCHT.*viejo\.zip/);
   const v4 = validarContenido(a, { archivosNuevos: [{ nombre: "n.zip", tamano: 100 }], modo: "agregar" });
-  assert.match(v4.problemas.join(" "), /quedarían 2/);
+  assert.match(v4.problemas.join(" "), /wären aber 2/);
 });
 
 // ---------------- ejecución (Moodle simulado)
 
-test("entrega: sube el archivo y guarda (sin borradores no llama a submit_for_grading)", async () => {
+test("Abgabe: lädt die Datei hoch und speichert (ohne Entwürfe kein submit_for_grading)", async () => {
   const r = await ejecutar(m(), { tipo: "entrega", assignid: 50, archivos: [zip], modo: "reemplazar", enviar: false }, { resolverTarea });
   assert.deepEqual(subidas, ["tarea.zip"]);
   assert.deepEqual(nombres(), ["mod_assign_save_submission"]);
   const p = llamadas.find((l) => l.fn === "mod_assign_save_submission").p;
   assert.equal(p.get("plugindata[files_filemanager]"), "777");
-  assert.match(r.texto, /✔ Entrega guardada/);
+  assert.match(r.texto, /✔ Abgabe gespeichert/);
 });
 
-test("entrega con borradores + enviar: guarda y luego envía para calificar", async () => {
+test("Abgabe mit Entwürfen + enviar: speichert und gibt danach zur Bewertung ab", async () => {
   escenario.tarea = tareaBase({ submissiondrafts: 1 });
   await ejecutar(m(), { tipo: "entrega", assignid: 50, archivos: [zip], modo: "reemplazar", enviar: true }, { resolverTarea });
   assert.deepEqual(nombres(), ["mod_assign_save_submission", "mod_assign_submit_for_grading"]);
 });
 
-test("entrega en modo agregar vuelve a subir los archivos existentes", async () => {
+test("Abgabe im Modus agregar lädt vorhandene Dateien erneut hoch", async () => {
   escenario.tarea = tareaBase({ configs: tareaBase().configs.map((c) => (c.name === "maxfilesubmissions" ? { ...c, value: "5" } : c)) });
   escenario.estado = estado({ files: [{ filename: "viejo.zip", filesize: 5, fileurl: "https://m.test/webservice/pluginfile.php/1/viejo.zip" }] });
   await ejecutar(m(), { tipo: "entrega", assignid: 50, archivos: [zip], modo: "agregar", enviar: false }, { resolverTarea });
   assert.deepEqual(subidas, ["viejo.zip", "tarea.zip"]);
 });
 
-test("entrega: si la tarea se cerró entre preparar y confirmar, se cancela sin subir nada", async () => {
+test("Abgabe: schließt die Aufgabe zwischen Vorbereiten und Bestätigen, wird ohne Hochladen abgebrochen", async () => {
   escenario.tarea = tareaBase({ cutoffdate: Math.floor(Date.now() / 1000) - 10 });
   await assert.rejects(
     ejecutar(m(), { tipo: "entrega", assignid: 50, archivos: [zip], modo: "reemplazar", enviar: false }, { resolverTarea }),
-    /Cancelado, no se envió nada/,
+    /Abgebrochen, es wurde nichts gesendet/,
   );
   assert.deepEqual(subidas, []);
   assert.deepEqual(nombres(), []);
 });
 
-test("entrega: exige aceptar la declaración si la tarea la pide", async () => {
+test("Abgabe: verlangt die Zustimmung zur Erklärung, wenn die Aufgabe sie fordert", async () => {
   await assert.rejects(
     ejecutar(m(), { tipo: "entrega", assignid: 50, archivos: [zip], modo: "reemplazar", requiereDeclaracion: true }, { resolverTarea }),
-    /declaración/,
+    /Eigenständigkeitserklärung/,
   );
   assert.deepEqual(subidas, []);
 });
 
-test("entrega: avisos de Moodle al guardar se reportan como error", async () => {
+test("Abgabe: Warnungen von Moodle beim Speichern werden als Fehler gemeldet", async () => {
   escenario.guardar = [{ item: "x", message: "Archivo inválido" }];
   await assert.rejects(
     ejecutar(m(), { tipo: "entrega", assignid: 50, archivos: [zip], modo: "reemplazar" }, { resolverTarea }),
@@ -206,22 +206,22 @@ test("entrega: avisos de Moodle al guardar se reportan como error", async () => 
   );
 });
 
-test("borrar entrega: revalida y llama a remove_submission", async () => {
+test("Abgabe löschen: prüft erneut und ruft remove_submission auf", async () => {
   escenario.estado = estado({ status: "submitted", files: [{ filename: "a.zip" }] });
   const r = await ejecutar(m(), { tipo: "borrar_entrega", assignid: 50, nombre: "Guía 6" }, { resolverTarea });
   assert.deepEqual(nombres(), ["mod_assign_remove_submission"]);
   assert.equal(llamadas.find((l) => l.fn === "mod_assign_remove_submission").p.get("userid"), "9");
-  assert.match(r.texto, /eliminada/);
+  assert.match(r.texto, /gelöscht/);
 });
 
-test("mensaje: a una conversación o a un usuario", async () => {
+test("Mitteilung: an eine Unterhaltung oder an ein Konto", async () => {
   await ejecutar(m(), { tipo: "mensaje", conversacion: 12, texto: "hola" });
   await ejecutar(m(), { tipo: "mensaje", usuario: 4, texto: "hola" });
   assert.deepEqual(nombres(), ["core_message_send_messages_to_conversation", "core_message_send_instant_messages"]);
   assert.equal(llamadas[0].p.get("messages[0][text]"), "hola");
 });
 
-test("el historial nunca contiene el token", async () => {
+test("der Verlauf enthält nie das Token", async () => {
   const { registrar } = await import("../src/escritura.js");
   await registrar({ accion: "prueba", objetivo: "x", resultado: "ok" });
   const h = await readFile(process.env.MOODLE_HISTORIAL, "utf8");
