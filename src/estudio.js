@@ -7,12 +7,13 @@ import { extname, join, resolve, sep } from "node:path";
 import { zipSync } from "fflate";
 import { enlaces } from "./enlaces.js";
 import { z } from "zod";
-import { extractText, getDocumentProxy } from "unpdf";
+import { textoPdf } from "./archivos.js";
 import { MoodleError, fecha, hace, htmlATexto, normalizar, textoOffice } from "./moodle.js";
+import { enParalelo } from "./paralelo.js";
 import { dentroDe } from "./seguridad.js";
 
 const MAX_TEXTO = 60_000;
-const recortar = (t, max = MAX_TEXTO) => (t.length > max ? `${t.slice(0, max)}\n\n[Recortado]` : t);
+const recortar = (t, max = MAX_TEXTO) => (t.length > max ? `${t.slice(0, max)}\n\n[Gekürzt]` : t);
 
 // ------------------------------------------------------------------ Testversuche durchsehen
 
@@ -73,10 +74,7 @@ export function nombreSeguro(s = "", max = 120) {
 async function textoDeArchivo(m, f) {
   const datos = await m.bajar(f.fileurl);
   const ext = extname(f.filename ?? "").toLowerCase();
-  if (ext === ".pdf" || /pdf/.test(f.mimetype ?? "")) {
-    const { text } = await extractText(await getDocumentProxy(new Uint8Array(datos)), { mergePages: true });
-    return text;
-  }
+  if (ext === ".pdf" || /pdf/.test(f.mimetype ?? "")) return textoPdf(datos);
   const office = textoOffice(datos, f.filename);
   if (office) return office.texto;
   if (/^\.(html?|txt|md|csv|json|xml|java|py|c|cpp|js)$/.test(ext) || /^text\//.test(f.mimetype ?? ""))
@@ -236,9 +234,11 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
             return recortar([...cab, "", `## ${cap.title}`, await textoCap(cap)].join("\n"));
           }
           const partes = [...cab, "", `Kapitel (${lista.length}):`, ...lista.map((c, i) => `${i + 1}. ${c.title}`)];
-          for (const cap of lista) {
-            partes.push("", `## ${cap.title}`, await textoCap(cap));
-            if (partes.join("\n").length > MAX_TEXTO) break;
+          // Immer sechs Kapitel auf einmal; aufgehört wird, sobald die Textgrenze erreicht ist.
+          for (let i = 0; i < lista.length && partes.join("\n").length <= MAX_TEXTO; i += 6) {
+            const grupo = lista.slice(i, i + 6);
+            const textos = await Promise.all(grupo.map(textoCap));
+            grupo.forEach((cap, j) => partes.push("", `## ${cap.title}`, textos[j]));
           }
           return recortar(partes.join("\n"));
         }
@@ -275,12 +275,12 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
     grades: "neue oder aktualisierte Bewertung",
     contentfiles: "aktualisierte Dateien",
     gradeitems: "Bewertungsaspekt",
-    outcomes: "resultados",
+    outcomes: "Lernziele",
     comments: "neue Kommentare",
     discussions: "neue Diskussionen",
     posts: "neue Beiträge",
-    ratings: "valoraciones",
-    attempts: "intentos",
+    ratings: "neue Bewertungen von Beiträgen",
+    attempts: "neue Versuche",
     entries: "neue Einträge",
     chapters: "neue oder aktualisierte Kapitel",
   };
@@ -387,8 +387,8 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
         const zipNombre = `${nombreSeguro(c.shortname || c.fullname, 60)}${seccion ? `-${nombreSeguro(seccion, 40)}` : ""}.zip`;
         const zip = enlaces.descarga(
           async () => {
-            const entradas = {};
-            for (const f of archivos) entradas[rel(f)] = new Uint8Array(await m.bajar(f.fileurl));
+            const datos = await enParalelo(archivos, 5, (f) => m.bajar(f.fileurl));
+            const entradas = Object.fromEntries(archivos.map((f, i) => [rel(f), datos[i]]));
             return { nombre: zipNombre, tipo: "application/zip", datos: Buffer.from(zipSync(entradas, { level: 0 })) };
           },
           { nombre: zipNombre },
@@ -420,12 +420,12 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
       let omitidos = 0;
       let bytes = 0;
       const errores = [];
-      for (const f of archivos) {
+      const guardar = async (f) => {
         try {
           const previo = await stat(f.dest).catch(() => null);
           if (previo && previo.size === f.filesize && (!f.timemodified || previo.mtimeMs / 1000 >= f.timemodified)) {
             omitidos++;
-            continue;
+            return;
           }
           const datos = await m.bajar(f.fileurl);
           await mkdir(resolve(f.dest, ".."), { recursive: true });
@@ -435,7 +435,13 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
         } catch (e) {
           errores.push(`${f.filename}: ${e.message}`);
         }
-      }
+      };
+      // Fünf Downloads gleichzeitig. Haben zwei Dateien denselben Zielpfad, kommt die zweite danach an die Reihe.
+      const vistos = new Set();
+      const repetidos = [];
+      const unicos = archivos.filter((f) => (vistos.has(f.dest.toLowerCase()) ? (repetidos.push(f), false) : vistos.add(f.dest.toLowerCase())));
+      await enParalelo(unicos, 5, guardar);
+      for (const f of repetidos) await guardar(f);
       return [
         `✔ ${c.fullname}: ${bajados} heruntergeladen (${mb(bytes)}), ${omitidos} waren schon aktuell${errores.length ? `, ${errores.length} mit Fehler` : ""}.`,
         `Ordner: ${resolve(base, nombreSeguro(c.shortname || c.fullname, 60))}`,
@@ -447,6 +453,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
   // ---------------- buscar
 
   const cacheTextos = new Map();
+  const MAX_TEXTOS = 200;
 
   herramienta(
     "buscar",
@@ -463,7 +470,10 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
       const { coincide, fragmento } = crearBuscador(consulta);
       const hits = [];
       const agregar = (p, t) => p && hits.push({ p, t });
-      const secciones = await m.contenidosCurso(c.id);
+      const [secciones, discusiones] = await Promise.all([
+        m.contenidosCurso(c.id),
+        m.foros([c.id]).then((foros) => (foros.length ? m.discusiones(foros, { desde: 0, porForo: 25 }) : [])).catch(() => []),
+      ]);
       for (const s of secciones) {
         const resumenS = htmlATexto(s.summary ?? "");
         agregar(coincide(`${s.name} ${resumenS}`), `- [Abschnitt] ${s.name}${resumenS ? `: ${fragmento(resumenS)}` : ""}`);
@@ -474,8 +484,6 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
           for (const f of mod.contents ?? []) if (f.type === "file" && f.filename !== "index.html") agregar(coincide(f.filename), `- [Datei] ${f.filename} in „${mod.name}“ → ${f.fileurl}`);
         }
       }
-      const foros = await m.foros([c.id]).catch(() => []);
-      const discusiones = foros.length ? await m.discusiones(foros, { desde: 0, porForo: 25 }).catch(() => []) : [];
       for (const d of discusiones) {
         const cuerpo = htmlATexto(d.message ?? "");
         agregar(coincide(`${d.name} ${cuerpo}`), `- [Forum · Diskussion ${d.discussion}] ${d.name} (${d.foro})\n  ${fragmento(cuerpo)}`);
@@ -486,17 +494,23 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
           .flatMap((s) => s.modules.filter((x) => x.uservisible !== false).flatMap((mod) => (mod.contents ?? []).filter((f) => f.type === "file" && /\.(pdf|docx|pptx|xlsx|txt|html?)$/i.test(f.filename) && f.filename !== "index.html").map((f) => ({ f, mod }))))
           .filter(({ f }, i, arr) => arr.findIndex((x) => x.f.fileurl === f.fileurl) === i)
           .slice(0, 25);
-        for (const { f, mod } of candidatos) {
-          try {
-            let txt = cacheTextos.get(f.fileurl);
-            if (txt === undefined) {
-              txt = (await textoDeArchivo(m, f)) ?? "";
-              cacheTextos.set(f.fileurl, txt);
-            }
-            leidos++;
-            if (txt) agregar(coincide(txt), `- [im Inhalt von ${f.filename}] in „${mod.name}“\n  ${fragmento(txt)}\n  → ${f.fileurl}`);
-          } catch {}
-        }
+        const textos = await enParalelo(candidatos, 4, async ({ f }) => {
+          const clave = `${f.fileurl}#${f.timemodified ?? ""}`; // eine aktualisierte Datei wird neu gelesen
+          let txt = cacheTextos.get(clave);
+          if (txt === undefined) {
+            txt = await textoDeArchivo(m, f).then((t) => t ?? "").catch(() => null);
+            if (txt === null) return null;
+            cacheTextos.set(clave, txt);
+            if (cacheTextos.size > MAX_TEXTOS) cacheTextos.delete(cacheTextos.keys().next().value);
+          }
+          return txt;
+        });
+        candidatos.forEach(({ f, mod }, i) => {
+          const txt = textos[i];
+          if (txt === null) return;
+          leidos++;
+          if (txt) agregar(coincide(txt), `- [im Inhalt von ${f.filename}] in „${mod.name}“\n  ${fragmento(txt)}\n  → ${f.fileurl}`);
+        });
       }
       if (!hits.length) return `Nicht gefunden: „${consulta}“ in ${c.fullname}${en_archivos ? ` (${leidos} Dateien im Inhalt durchsucht)` : ". Versuche es mit en_archivos=true, um auch in PDF-Dateien und Dokumenten zu suchen"}.`;
       return recortar([`# „${consulta}“ in ${c.fullname}: ${hits.length} Treffer${en_archivos ? ` (${leidos} Dateien im Inhalt durchsucht)` : ""}`, ...hits.sort((a, b) => b.p - a.p).slice(0, 40).map((h) => (h.p === 2 ? h.t.replace(/^- /, "- ★ ") : h.t))].join("\n"));

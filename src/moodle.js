@@ -8,7 +8,15 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
+import { limitador } from "./paralelo.js";
 import { limpiarSecretos, motivoFuncionNoPermitida } from "./seguridad.js";
+
+/** Höchstens so viele Abfragen gleichzeitig pro Konto: schnell, ohne den Server der Hochschule zu überlasten. */
+const MAX_SIMULTANEAS = 10;
+
+// Zuletzt gelesene Dateien im Arbeitsspeicher (für „lies Seiten 6-10“ ohne erneutes Herunterladen).
+const ARCHIVOS_TTL_MS = 10 * 60_000;
+const ARCHIVOS_MAX_BYTES = 40 * 1048576;
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -56,20 +64,26 @@ export class Moodle {
     this.escritura = !!escritura;
     this.restringido = !!restringido;
     this._sitio = null;
+    this._sitioEnCurso = null;
     this._cache = new Map();
+    this._enCurso = new Map(); // gleiche Abfrage läuft schon → Ergebnis teilen
+    this._archivos = new Map();
+    this._turno = limitador(MAX_SIMULTANEAS);
   }
 
   async llamar(funcion, params = {}) {
     const motivo = motivoFuncionNoPermitida(funcion, { escritura: this.escritura, restringido: this.restringido, params });
     if (motivo) throw new MoodleError(`Aus Sicherheitsgründen gesperrt: ${motivo}`, "no_permitida");
     const cuerpo = aplanar({ ...params, wstoken: this.token, wsfunction: funcion, moodlewsrestformat: "json" });
-    const res = await fetch(`${this.url}/webservice/rest/server.php`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: cuerpo,
+    const datos = await this._turno(async () => {
+      const res = await fetch(`${this.url}/webservice/rest/server.php`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: cuerpo,
+      });
+      if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Aufruf von ${funcion}`, "http");
+      return res.json();
     });
-    if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Aufruf von ${funcion}`, "http");
-    const datos = await res.json();
     if (datos && typeof datos === "object" && "exception" in datos) {
       const e = new MoodleError(limpiarSecretos(`${funcion}: ${datos.message} (${datos.errorcode})`, [this.token]), datos.errorcode);
       e.funcion = funcion;
@@ -82,24 +96,38 @@ export class Moodle {
    * Wie llamar(), merkt sich das Ergebnis aber einige Minuten im Arbeitsspeicher und pro Konto (jedes Token hat
    * seine eigene Instanz). Nur für Daten, die sich selten ändern: Kurse, Kursaufbau, Foren, Definition von
    * Aufgaben und Tests, Teilnehmer/innen und Gruppen. Noten, Abgaben, Mitteilungen und Benachrichtigungen
-   * werden immer live abgefragt. Wird nach jeder Schreibaktion geleert.
+   * werden immer live abgefragt. Wird nach jeder Schreibaktion geleert. Läuft dieselbe Abfrage gerade schon,
+   * wird auf ihr Ergebnis gewartet, statt sie ein zweites Mal zu senden.
    */
   async llamarCache(funcion, params = {}, ttlMs = 5 * 60_000) {
     const clave = funcion + JSON.stringify(params);
     const hit = this._cache.get(clave);
     if (hit && hit.expira > Date.now()) return hit.valor;
-    const valor = await this.llamar(funcion, params);
-    this._cache.set(clave, { valor, expira: Date.now() + ttlMs });
-    return valor;
+    const pendiente = this._enCurso.get(clave);
+    if (pendiente) return pendiente;
+    const enCurso = this._enCurso; // nach limpiarCache() ist es eine andere Map: ein altes Ergebnis wird dann nicht gespeichert
+    const promesa = this.llamar(funcion, params)
+      .then((valor) => {
+        if (this._enCurso === enCurso) this._cache.set(clave, { valor, expira: Date.now() + ttlMs });
+        return valor;
+      })
+      .finally(() => enCurso.delete(clave));
+    enCurso.set(clave, promesa);
+    return promesa;
   }
 
   limpiarCache() {
     this._cache.clear();
+    this._enCurso = new Map();
+    this._archivos.clear();
   }
 
   async sitio() {
-    this._sitio ??= await this.llamar("core_webservice_get_site_info");
-    return this._sitio;
+    if (this._sitio) return this._sitio;
+    this._sitioEnCurso ??= this.llamar("core_webservice_get_site_info")
+      .then((s) => (this._sitio = s))
+      .finally(() => (this._sitioEnCurso = null));
+    return this._sitioEnCurso;
   }
 
   async cursos() {
@@ -243,13 +271,36 @@ export class Moodle {
 
   /** Lädt eine Moodle-Datei in den Arbeitsspeicher (ohne sie auf der Festplatte zu speichern). */
   async bajar(fileurl) {
+    return (await this._bajar(fileurl)).datos;
+  }
+
+  /** Wie bajar(), behält die zuletzt gelesenen Dateien aber kurz im Arbeitsspeicher (10 min, höchstens 40 MB). */
+  async bajarReciente(fileurl) {
+    const ahora = Date.now();
+    for (const [k, a] of this._archivos) if (a.expira <= ahora) this._archivos.delete(k);
+    const previo = this._archivos.get(fileurl);
+    if (previo) return previo;
+    const archivo = { ...(await this._bajar(fileurl)), expira: ahora + ARCHIVOS_TTL_MS };
+    if (archivo.datos.length <= ARCHIVOS_MAX_BYTES) {
+      this._archivos.set(fileurl, archivo);
+      let total = [...this._archivos.values()].reduce((s, a) => s + a.datos.length, 0);
+      for (const [k, a] of this._archivos) {
+        if (total <= ARCHIVOS_MAX_BYTES) break;
+        this._archivos.delete(k); // die ältesten zuerst
+        total -= a.datos.length;
+      }
+    }
+    return archivo;
+  }
+
+  async _bajar(fileurl) {
     const res = await fetch(this.urlArchivo(fileurl));
     if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Herunterladen der Datei`, "http");
     if ((res.headers.get("content-type") ?? "").includes("application/json")) {
       const err = await res.json();
       throw new MoodleError(`Herunterladen fehlgeschlagen: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
     }
-    return Buffer.from(await res.arrayBuffer());
+    return { datos: Buffer.from(await res.arrayBuffer()), tipo: res.headers.get("content-type") ?? "" };
   }
 
   /**
@@ -275,14 +326,7 @@ export class Moodle {
   }
 
   async descargar(fileurl, nombre) {
-    const res = await fetch(this.urlArchivo(fileurl));
-    if (!res.ok) throw new MoodleError(`HTTP ${res.status} beim Herunterladen der Datei`, "http");
-    const tipo = res.headers.get("content-type") ?? "";
-    if (tipo.includes("application/json")) {
-      const err = await res.json();
-      throw new MoodleError(`Herunterladen fehlgeschlagen: ${err.error ?? err.message ?? JSON.stringify(err)}`, err.errorcode);
-    }
-    const datos = Buffer.from(await res.arrayBuffer());
+    const { datos, tipo } = await this.bajarReciente(fileurl);
     const carpeta = process.env.MOODLE_DESCARGAS || join(homedir(), "Downloads", "moodle-student-bridge");
     await mkdir(carpeta, { recursive: true });
     const archivo = (nombre ?? decodeURIComponent(new URL(fileurl).pathname.split("/").pop() || "archivo"))
@@ -297,17 +341,18 @@ export class Moodle {
 
 const TZ = () => process.env.MOODLE_TZ || undefined;
 
+// Das Erzeugen eines Formatierers ist teuer: Er wird wiederverwendet, solange sich die Zeitzone nicht ändert.
+let formato;
+let formatoTz;
+
 export function fecha(ts) {
   if (!ts) return "ohne Datum";
-  return new Date(ts * 1000).toLocaleString("de", {
-    timeZone: TZ(),
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const tz = TZ();
+  if (!formato || formatoTz !== tz) {
+    formato = new Intl.DateTimeFormat("de", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    formatoTz = tz;
+  }
+  return formato.format(ts * 1000);
 }
 
 export function faltan(ts) {

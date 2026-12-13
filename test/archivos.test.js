@@ -167,3 +167,14 @@ test("Bilder: kommen unverändert zurück", async () => {
   assert.equal(r.imagenes[0].mimeType, "image/png");
   assert.equal(r.imagenes[0].data, "AQID");
 });
+
+test("PDF: verarbeitet nur die angeforderten Seiten und zählt gescannte Seiten richtig", async () => {
+  const datos = pdf([...Array.from({ length: 30 }, (_, i) => ({ texto: `Seite Nummer ${i + 1}` })), { imagen: { ancho: 200, alto: 260 } }]);
+  const una = await contenidoArchivo({ datos, nombre: "a.pdf", paginas: "17" });
+  assert.match(una.texto, /PDF mit 31 Seiten · gezeigt 17–17/);
+  assert.match(una.texto, /Seite Nummer 17/);
+  assert.doesNotMatch(una.texto, /Seite Nummer 1[68]/);
+  const fin = await contenidoArchivo({ datos, nombre: "a.pdf", paginas: "30-" });
+  assert.match(fin.texto, /1 gescannte Seite\(n\)/);
+  assert.equal(fin.imagenes.length, 1);
+});

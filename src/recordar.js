@@ -75,6 +75,15 @@ async function enviar({ titulo, mensaje, url, prioridad = 3, etiquetas = [] }, p
   if (!res.ok) throw new Error(`ntfy antwortete mit HTTP ${res.status}${LOGS_PUBLICOS ? "" : `: ${await res.text()}`}`);
 }
 
+/** Kalendereinträge der Kurse im nächsten Zeitfenster (dort stehen die Unterrichtstermine). */
+async function eventosDeClase(m, ahora, intervaloMin) {
+  const r = await m.llamar("core_calendar_get_calendar_events", {
+    events: { courseids: (await m.cursos()).map((c) => c.id) },
+    options: { userevents: 0, siteevents: 0, timestart: ahora, timeend: ahora + intervaloMin * 60 },
+  });
+  return r.events ?? [];
+}
+
 async function main() {
   cargarEnv();
   const args = new Set(process.argv.slice(2));
@@ -105,7 +114,12 @@ async function main() {
 
   const horas = (process.env.RECORDAR_HORAS || "24,3").split(",").map(Number).filter((h) => h > 0).sort((a, b) => a - b);
   const intervaloMin = Number(process.env.INTERVALO_MIN || 60);
-  const eventos = await m.vencimientos({ adelante: (Math.max(...horas) + 1) * 3600 });
+  // Alles gleichzeitig abfragen; verschickt wird danach der Reihe nach.
+  const [eventos, { notifications: notifs }, clasesCrudas] = await Promise.all([
+    m.vencimientos({ adelante: (Math.max(...horas) + 1) * 3600 }),
+    m.notificaciones(20),
+    process.env.RECORDAR_ASISTENCIA === "0" ? null : eventosDeClase(m, ahora, intervaloMin),
+  ]);
   const avisos = avisosPendientes(eventos, { ahora, horas, intervaloMin });
 
   for (const { evento: e, horas: h } of avisos) {
@@ -121,21 +135,15 @@ async function main() {
     );
   }
 
-  const notifs = (await m.notificaciones(20)).notifications;
   const nuevas = notificacionesNuevas(notifs, { ahora, intervaloMin });
   for (const n of nuevas) {
     await enviar({ titulo: `📝 ${n.subject}`, mensaje: n.smallmessage || n.subject, url: n.contexturl ?? undefined, etiquetas: ["memo"] }, prueba);
   }
 
   let clases = [];
-  if (process.env.RECORDAR_ASISTENCIA !== "0") {
-    const cursos = await m.cursos();
-    const porId = new Map(cursos.map((c) => [c.id, c]));
-    const r = await m.llamar("core_calendar_get_calendar_events", {
-      events: { courseids: cursos.map((c) => c.id) },
-      options: { userevents: 0, siteevents: 0, timestart: ahora, timeend: ahora + intervaloMin * 60 },
-    });
-    clases = clasesPorEmpezar(r.events ?? [], { ahora, intervaloMin });
+  if (clasesCrudas) {
+    const porId = new Map((await m.cursos()).map((c) => [c.id, c]));
+    clases = clasesPorEmpezar(clasesCrudas, { ahora, intervaloMin });
     for (const e of clases) {
       const hora = new Date(e.timestart * 1000).toLocaleTimeString("de", { timeZone: process.env.MOODLE_TZ || undefined, hour: "2-digit", minute: "2-digit" });
       await enviar(

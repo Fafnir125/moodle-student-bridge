@@ -125,7 +125,7 @@ const AJUSTES = new Set();
  * Blendet Werkzeuge aus, die das aktive Moodle nicht unterstützt (und die unterstützten wieder ein). Blockiert nicht:
  * Antwortet Moodle nicht, sind alle sichtbar und Fehler werden bei der Nutzung erklärt.
  */
-async function ajustarHerramientas(registradas) {
+async function ajustarHerramientas(registradas, avisar) {
   if (!ocultarActivo()) return;
   let disponibles;
   try {
@@ -133,11 +133,15 @@ async function ajustarHerramientas(registradas) {
   } catch {
     return;
   }
+  let cambios = false;
   for (const [nombre, h] of registradas) {
-    const ocultar = faltantes(nombre, disponibles).length > 0;
-    if (ocultar && h.enabled) h.disable();
-    else if (!ocultar && !h.enabled) h.enable();
+    const visible = faltantes(nombre, disponibles).length === 0;
+    if (h.enabled === visible) continue;
+    h.enabled = visible;
+    cambios = true;
   }
+  // Eine einzige Mitteilung für alle Änderungen: Mit enable()/disable() lüde der Client die Liste einmal pro Werkzeug neu.
+  if (cambios) avisar();
 }
 
 /** Erzeugt einen MCP-Server mit allen Werkzeugen und Schnellbefehlen. */
@@ -150,7 +154,7 @@ export function crearServidor() {
   }
   registrarWidgets(s);
   registrarPrompts(s);
-  const ajustar = () => ajustarHerramientas(registradas);
+  const ajustar = () => ajustarHerramientas(registradas, () => s.sendToolListChanged());
   AJUSTES.add(ajustar);
   s.server.onclose = () => AJUSTES.delete(ajustar);
   s.listo = ajustar();
@@ -639,7 +643,7 @@ herramienta(
     let ruta, tipo, datos, cab;
     if (MODO_REMOTO) {
       // Im Remote-Modus wird nichts auf der Server-Festplatte gespeichert: Gelesen wird im Arbeitsspeicher, dazu gibt es einen temporären Link.
-      datos = await m.bajar(url);
+      ({ datos } = await m.bajarReciente(url));
       ruta = decodeURIComponent(new URL(url).pathname.split("/").pop() || "archivo");
       tipo = tipoArchivo(ruta);
       const nombre = ruta;

@@ -1019,10 +1019,9 @@ const PAGINAS = {
   resultado: ["Aktion erledigt", RESULTADO],
 };
 
-const cache = new Map();
+/** HTML eines Widgets. Nur die gemeinsame Bibliothek bleibt im Arbeitsspeicher, nicht 20 fertige Seiten mit je einer Kopie davon. */
 export function htmlWidget(clave) {
-  if (!cache.has(clave)) cache.set(clave, pagina(...PAGINAS[clave]));
-  return cache.get(clave);
+  return pagina(...PAGINAS[clave]);
 }
 
 /** Registriert die ui://-Ressourcen der Widgets auf einem MCP-Server. */

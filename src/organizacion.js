@@ -9,26 +9,12 @@ import { MoodleError, faltan, fecha, hace, htmlATexto, normalizar } from "./mood
 import { analizarTarea } from "./escritura.js";
 import { nombreEvento } from "./resumen.js";
 import { enlaces } from "./enlaces.js";
+import { enParalelo } from "./paralelo.js";
 
 /** „(SOF) PHYSIK - A“ → „PHYSIK“ */
 export const nombreMateria = (c) => (c?.fullname ?? "").replace(/^\([^)]*\)\s*/, "").replace(/\s+-\s+[A-Z0-9]{1,3}$/, "").trim() || c?.shortname || "";
 
 const TZ = () => process.env.MOODLE_TZ || undefined;
-
-/** Führt fn für items mit höchstens `n` gleichzeitig aus (um Moodle nicht zu überlasten). */
-export async function enParalelo(items, n, fn) {
-  const salida = new Array(items.length);
-  let i = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(n, items.length) }, async () => {
-      while (i < items.length) {
-        const k = i++;
-        salida[k] = await fn(items[k], k);
-      }
-    }),
-  );
-  return salida;
-}
 
 // ------------------------------------------------------------------ Kalender
 

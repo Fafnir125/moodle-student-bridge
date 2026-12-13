@@ -12,11 +12,11 @@
 import { deflateSync } from "node:zlib";
 import { extname } from "node:path";
 import "./iteradores.js"; // vor unpdf: Node 20 bringt das globale Iterator nicht mit
-import { extractImages, extractText, getDocumentProxy, inspectPages } from "unpdf";
-import mammoth from "mammoth";
-import TurndownService from "turndown";
-import { gfm } from "@joplin/turndown-plugin-gfm";
 import { MoodleError, htmlATexto, textoOffice } from "./moodle.js";
+
+// PDF- und Word-Bibliotheken werden erst geladen, wenn wirklich eine solche Datei gelesen wird: Der Start ist
+// schneller und braucht weniger Arbeitsspeicher.
+const unpdf = () => import("unpdf");
 
 export const MAX_TEXTO = 60_000;
 export const PAGINAS_POR_DEFECTO = 5;
@@ -25,7 +25,7 @@ const MAX_IMAGEN_BYTES = 5_000_000;
 const LADO_MAXIMO = 1600; // px: für den Assistenten lesbar, ohne Token zu verschwenden
 const MAX_PNG_BYTES = 3_500_000;
 
-const recortar = (t, nota = "") => (t.length > MAX_TEXTO ? `${t.slice(0, MAX_TEXTO)}\n\n[Recortado${nota}]` : t);
+const recortar = (t, nota = "") => (t.length > MAX_TEXTO ? `${t.slice(0, MAX_TEXTO)}\n\n[Gekürzt${nota}]` : t);
 
 const TIPOS = {
   ".pdf": "application/pdf",
@@ -111,7 +111,7 @@ export function pngGris(gris, ancho, alto) {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     bloquePng("IHDR", ihdr),
-    bloquePng("IDAT", deflateSync(filas, { level: 9 })),
+    bloquePng("IDAT", deflateSync(filas, { level: 6 })),
     bloquePng("IEND", Buffer.alloc(0)),
   ]);
 }
@@ -146,6 +146,7 @@ export function grisReducido(rgba, ancho, alto, lado = LADO_MAXIMO) {
 
 /** Hauptbild einer gescannten Seite → fertiges Graustufen-PNG für den Assistenten oder null. */
 async function imagenDePagina(pdf, numero) {
+  const { extractImages } = await unpdf();
   const imgs = (await extractImages(pdf, numero)).filter((i) => i.width * i.height >= 10_000);
   if (!imgs.length) return null;
   const img = imgs.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
@@ -162,20 +163,46 @@ async function imagenDePagina(pdf, numero) {
 /** Seiten ohne sichtbaren Text, die von Bildern bedeckt sind: gescannt. */
 const esEscaneada = (p) => p.textLength - p.invisibleTextLength < 20 && p.imageCount > 0 && p.imageCoverage > 0.3;
 
+/** Text einer einzelnen Seite. */
+async function textoDePagina(pdf, n) {
+  const { items } = await (await pdf.getPage(n)).getTextContent();
+  return items.filter((i) => i.str != null).map((i) => i.str + (i.hasEOL ? "\n" : "")).join("").trim();
+}
+
+/** Ist eine Seite ohne Text gescannt? Prüft nur diese Seite (inspectPages würde das ganze PDF durchgehen). */
+async function paginaEscaneada(pdf, n) {
+  const { inspectPages } = await unpdf();
+  const soloUna = Object.create(pdf, { numPages: { value: 1 }, getPage: { value: () => pdf.getPage(n) } });
+  try {
+    return esEscaneada((await inspectPages(soloUna)).pages[0]);
+  } catch {
+    return false; // Ohne Prüfung wird sie als Textseite behandelt.
+  }
+}
+
+/** Ganzer Text eines PDFs (für die Suche im Inhalt). */
+export async function textoPdf(datos) {
+  const { extractText } = await unpdf();
+  return (await extractText(new Uint8Array(datos), { mergePages: true })).text;
+}
+
 /**
  * Liest ein PDF. Mit `paginas` nur diesen Bereich. Ohne Bereich: den ganzen Text (bis MAX_TEXTO) und, falls es
- * gescannte Seiten gibt, höchstens `porLectura` davon als Bilder.
+ * gescannte Seiten gibt, höchstens `porLectura` davon als Bilder. Verarbeitet werden nur die Seiten, die auch
+ * ausgegeben werden: Aus einem Skript mit 400 Seiten eine einzige zu lesen, geht so fast sofort.
  */
 export async function leerPdf(datos, { paginas, porLectura = PAGINAS_POR_DEFECTO } = {}) {
+  const { getDocumentProxy } = await unpdf();
   const pdf = await getDocumentProxy(new Uint8Array(datos));
-  const { totalPages: total, text } = await extractText(pdf, { mergePages: false });
-  let inspeccion = [];
   try {
-    inspeccion = (await inspectPages(pdf)).pages;
-  } catch {
-    // Ohne Prüfung wird es als Text-PDF behandelt.
+    return await leerPaginas(pdf, paginas, porLectura);
+  } finally {
+    await pdf.loadingTask.destroy(); // gibt den Arbeitsspeicher sofort frei
   }
-  const escaneadas = new Set(inspeccion.flatMap((p, i) => (esEscaneada(p) && !text[i]?.trim() ? [i + 1] : [])));
+}
+
+async function leerPaginas(pdf, paginas, porLectura) {
+  const total = pdf.numPages;
   const r = paginas ? rangoPaginas(paginas, total) : { desde: 1, hasta: total };
 
   const partes = [];
@@ -184,19 +211,21 @@ export async function leerPdf(datos, { paginas, porLectura = PAGINAS_POR_DEFECTO
   let largo = 0;
   let porEscaneo = false;
   let porTexto = false;
+  let escaneadas = 0;
   for (let n = r.desde; n <= r.hasta; n++) {
-    if (escaneadas.has(n)) {
+    const t = await textoDePagina(pdf, n);
+    if (!t && (await paginaEscaneada(pdf, n))) {
       if (imagenes.length >= porLectura) {
         porEscaneo = true;
         break;
       }
+      escaneadas++;
       const png = await imagenDePagina(pdf, n);
       if (png) {
         imagenes.push({ pagina: n, data: png.toString("base64"), mimeType: "image/png" });
         partes.push(`--- Seite ${n} (gescannt: kommt als Bild) ---`);
       } else partes.push(`--- Seite ${n} ---\n(gescannt, aber das Bild ließ sich nicht entnehmen)`);
     } else {
-      const t = (text[n - 1] ?? "").trim();
       if (largo + t.length > MAX_TEXTO && n > r.desde) {
         porTexto = true;
         break;
@@ -208,10 +237,10 @@ export async function leerPdf(datos, { paginas, porLectura = PAGINAS_POR_DEFECTO
   }
 
   const cab = [`PDF mit ${total} Seite${total === 1 ? "" : "n"}${ultima >= r.desde ? ` · gezeigt ${r.desde}–${ultima}` : ""}.`];
-  if (escaneadas.size) cab.push(`${escaneadas.size === total ? "Es ist ein gescanntes PDF" : `${escaneadas.size} gescannte Seite(n)`}: Diese Seiten kommen als Bilder (max. ${porLectura} pro Aufruf); lies sie direkt selbst.`);
+  if (escaneadas) cab.push(`${escaneadas === ultima - r.desde + 1 ? "Es ist ein gescanntes PDF" : `${escaneadas} gescannte Seite(n)`}: Diese Seiten kommen als Bilder (max. ${porLectura} pro Aufruf); lies sie direkt selbst.`);
   if (ultima < r.hasta) {
     const siguiente = `${ultima + 1}-${Math.min(r.hasta, ultima + (porEscaneo ? porLectura : 10))}`;
-    cab.push(`Es fehlen Seiten${porEscaneo ? " gescannte" : porTexto ? " (Textgrenze pro Aufruf)" : ""}. Wenn du sie für die Antwort brauchst, rufe erneut mit paginas: „${siguiente}“ auf; sonst fordere sie nicht an.`);
+    cab.push(`Es fehlen ${porEscaneo ? "gescannte " : ""}Seiten${porTexto ? " (Textgrenze pro Aufruf)" : ""}. Wenn du sie für die Antwort brauchst, rufe erneut mit paginas: „${siguiente}“ auf; sonst fordere sie nicht an.`);
   }
   const cuerpo = recortar(partes.join("\n\n"));
   return { texto: `${cab.join("\n")}\n\n${cuerpo}`, imagenes };
@@ -220,8 +249,9 @@ export async function leerPdf(datos, { paginas, porLectura = PAGINAS_POR_DEFECTO
 // ------------------------------------------------------------------ Word
 
 let turndown;
-function htmlAMarkdown(html) {
+async function htmlAMarkdown(html) {
   if (!turndown) {
+    const [{ default: TurndownService }, { gfm }] = await Promise.all([import("turndown"), import("@joplin/turndown-plugin-gfm")]);
     turndown = new TurndownService({ headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced" });
     turndown.use(gfm);
     turndown.addRule("imagenes", { filter: "img", replacement: (_, n) => `[Bild${n.getAttribute("alt") ? `: ${n.getAttribute("alt")}` : ""}]` });
@@ -231,6 +261,7 @@ function htmlAMarkdown(html) {
 
 /** .docx → Markdown (Überschriften, Listen, Fettdruck und Tabellen). Bilder werden weggelassen (nicht eingebettet). */
 export async function docxAMarkdown(datos) {
+  const { default: mammoth } = await import("mammoth");
   const { value } = await mammoth.convertToHtml(
     { buffer: Buffer.from(datos) },
     { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) },

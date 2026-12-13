@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { categoriaEvento, enParalelo, generarIcs, nombreMateria } from "../src/organizacion.js";
+import { categoriaEvento, generarIcs, nombreMateria } from "../src/organizacion.js";
+import { enParalelo } from "../src/paralelo.js";
 import { motivoFuncionNoPermitida } from "../src/seguridad.js";
 
 test("nombreMateria entfernt Präfixe und Gruppenbuchstaben", () => {

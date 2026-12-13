@@ -108,8 +108,9 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
     const c = await resolverCurso(curso);
     const cursos = c ? [c] : await m.cursos();
     const lista = [];
-    for (const cu of cursos)
-      for (const s of await m.contenidosCurso(cu.id))
+    const contenidos = await Promise.all(cursos.map((cu) => m.contenidosCurso(cu.id)));
+    for (const [i, cu] of cursos.entries())
+      for (const s of contenidos[i])
         for (const mod of s.modules) if (mod.modname === "attendance" && mod.uservisible !== false) lista.push({ ...mod, curso: cu });
     return lista;
   }
@@ -236,10 +237,10 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
       const m = moodle();
       const mods = await actividades(curso);
       const abiertas = [];
-      for (const mod of mods) {
-        const v = await vista(mod).catch(() => null);
-        for (const s of v?.sesiones ?? []) abiertas.push({ mod, s });
-      }
+      const vistas = await Promise.all(mods.map((mod) => vista(mod).catch(() => null)));
+      mods.forEach((mod, i) => {
+        for (const s of vistas[i]?.sesiones ?? []) abiertas.push({ mod, s });
+      });
       if (!abiertas.length) return `Gerade ist kein Anwesenheitstermin zum Erfassen offen${curso ? " in diesem Kurs" : ""}. Termine sind meist nur während der Unterrichtszeit offen.`;
       if (abiertas.length > 1)
         return `Es sind ${abiertas.length} Termine offen; gib den Kurs an:\n${abiertas.map(({ mod, s }) => `- ${mod.curso.fullname} · ${mod.name} · ${s.cuando}`).join("\n")}`;

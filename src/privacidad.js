@@ -13,6 +13,9 @@ export function aliasDe(userid, semilla) {
   return `Studi-${Array.from(h.subarray(0, 4), (b) => ALFABETO[b % ALFABETO.length]).join("")}`;
 }
 
+/** Wörter eines Textes, unabhängig von Groß-/Kleinschreibung (so großzügig wie das „iu“ der Regeln). */
+const palabrasDe = (s) => (s.match(/[\p{L}\p{N}]+/gu) ?? []).map((p) => p.toLowerCase().toUpperCase());
+
 const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Übliche Schreibweisen eines Namens: vollständig, Vorname + Nachname, Nachname + Vorname, E-Mail. */
@@ -47,8 +50,7 @@ export class Anonimizador {
     const { userid } = await m.sitio();
     const cursos = await m.cursos();
     const gente = new Map();
-    for (const c of cursos) {
-      const us = await m.participantes(c.id).catch(() => []);
+    for (const us of await Promise.all(cursos.map((c) => m.participantes(c.id).catch(() => [])))) {
       for (const u of us) if (u.id !== userid && !esProfesor(u)) gente.set(u.id, u);
     }
     this.cargar([...gente.values()]);
@@ -66,12 +68,24 @@ export class Anonimizador {
     }
     pares.sort((a, b) => b[0].length - a[0].length); // zuerst die längsten Formen
     this.reglas = pares.map(([variante, alias]) => [new RegExp(`(?<![\\p{L}\\p{N}])${escapar(variante)}(?![\\p{L}\\p{N}])`, "giu"), alias]);
+    // Verzeichnis „erstes Wort → Regeln“: Pro Text werden nur die Regeln geprüft, deren erstes Wort vorkommt.
+    this.indice = new Map();
+    this.siempre = [];
+    pares.forEach(([variante], i) => {
+      const primera = palabrasDe(variante)[0];
+      if (!primera) this.siempre.push(i);
+      else if (this.indice.has(primera)) this.indice.get(primera).push(i);
+      else this.indice.set(primera, [i]);
+    });
   }
 
   aplicar(texto) {
     if (!this.activo || typeof texto !== "string" || !this.reglas.length) return texto;
+    const candidatas = new Set(this.siempre);
+    for (const p of new Set(palabrasDe(texto))) for (const i of this.indice.get(p) ?? []) candidatas.add(i);
     let t = texto;
-    for (const [re, alias] of this.reglas) t = t.replace(re, alias);
+    // Gleiche Reihenfolge wie die Regeln (längste Formen zuerst).
+    for (const i of [...candidatas].sort((a, b) => a - b)) t = t.replace(...this.reglas[i]);
     return t;
   }
 
