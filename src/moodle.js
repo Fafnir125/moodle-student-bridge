@@ -147,12 +147,20 @@ export class Moodle {
   /** Aktivitäten mit Datum (Aufgaben, Tests, Foren …) zwischen jetzt-atras und jetzt+adelante (Sekunden). */
   async vencimientos({ adelante = 14 * 86400, atras = 0 } = {}) {
     const ahora = Math.floor(Date.now() / 1000);
-    const r = await this.llamar("core_calendar_get_action_events_by_timesort", {
-      timesortfrom: ahora - atras,
-      timesortto: ahora + adelante,
-      limitnum: 50,
-    });
-    return r.events;
+    // Moodle liefert höchstens 50 Termine pro Abfrage: weiterblättern, damit keine Frist verloren geht.
+    const eventos = [];
+    for (let pagina = 0; pagina < 10; pagina++) {
+      const r = await this.llamar("core_calendar_get_action_events_by_timesort", {
+        timesortfrom: ahora - atras,
+        timesortto: ahora + adelante,
+        limitnum: 50,
+        ...(eventos.length ? { aftereventid: eventos.at(-1).id } : {}),
+      });
+      const nuevos = r.events.filter((e) => e.id === undefined || !eventos.some((x) => x.id === e.id));
+      eventos.push(...nuevos);
+      if (r.events.length < 50 || !nuevos.length || nuevos.at(-1).id === undefined) break;
+    }
+    return eventos;
   }
 
   /** Benachrichtigungen der Glocke (neueste zuerst). Markiert sie nicht als gelesen. */

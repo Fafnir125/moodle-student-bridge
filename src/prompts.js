@@ -9,6 +9,28 @@ const INTEGRIDAD =
   "Hilf mir beim Verstehen und Organisieren; schreibe die Arbeit nicht für mich und gib mir keine Antworten, die ich in einer Prüfung abschreiben könnte.";
 
 export const PROMPTS = {
+  fristen: {
+    titulo: "Meine Fristen",
+    descripcion: "Alle Fristen aus Infotexten, Ankündigungen, Präsentationen und Kalender.",
+    args: { curso: z.string().optional().describe("Fach (optional)") },
+    texto: ({ curso }) =>
+      [
+        `Welche Fristen habe ich${curso ? ` in ${curso}` : ""}? Nutze \`fristen_suchen\`${curso ? ` mit curso=„${curso}“` : ""}.`,
+        "Gib mir eine kurze Liste: Datum und Uhrzeit, verbleibende Tage, Fach, was zu tun ist und wo es steht. Das Nächste zuerst.",
+        "Nenne danach getrennt, was kein festes Datum hat, unsicher ist oder sich nicht lesen ließ.",
+      ].join("\n"),
+  },
+  schwerpunkte: {
+    titulo: "Schwerpunkte",
+    descripcion: "Themen und Anforderungen für Klausur, Präsentation, Gruppen- oder Hausarbeit.",
+    args: { curso: z.string().describe("Fach"), anlass: z.string().optional().describe("klausur, praesentation, gruppenarbeit oder hausarbeit (Standard: klausur)") },
+    texto: ({ curso, anlass }) =>
+      [
+        `Was sind die Schwerpunkte für ${anlass || "klausur"} in ${curso}? Nutze \`schwerpunkte_suchen\` und lies nur nach, was für die Antwort fehlt.`,
+        "Trenne klar: (a) was die Lehrperson ausdrücklich nennt, mit Quelle, (b) was du nur aus den Themen des Kurses ableitest, (c) was offen ist und was ich nachfragen sollte.",
+        INTEGRIDAD,
+      ].join("\n"),
+  },
   semana: {
     titulo: "Meine Woche",
     descripcion: "Wochenplan: Abgaben, Prüfungen, Termine und Prioritäten.",
@@ -16,7 +38,7 @@ export const PROMPTS = {
     texto: () =>
       [
         "Organisiere meine Woche mit meinem Moodle:",
-        "1. Nutze `resumen_semanal` und `calendario` (7 Tage), um Abgaben, Tests und Termine zu sehen.",
+        "1. Nutze `fristen_suchen`, `resumen_semanal` und `calendario` (7 Tage), um Fristen, Tests und Termine zu sehen.",
         "2. Nutze `trabajos_atrasados`, falls etwas überfällig ist, das ich noch abgeben kann.",
         "3. Nutze `asistencia` und sag mir, in welchen Fächern ich nahe an der Mindestanwesenheit bin.",
         "Gib mir dann: (a) eine nach Dringlichkeit und Wichtigkeit sortierte Liste, (b) einen Plan Tag für Tag mit realistischen Arbeitsblöcken",

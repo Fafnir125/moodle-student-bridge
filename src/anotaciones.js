@@ -15,6 +15,8 @@ const DESTRUYE = { readOnlyHint: false, destructiveHint: true };
 export const ANOTACIONES = {
   // Lesen
   quien_soy: { title: "Wer bin ich in Moodle", ...LECTURA },
+  fristen_suchen: { title: "Fristen suchen", ...LECTURA },
+  schwerpunkte_suchen: { title: "Schwerpunkte suchen", ...LECTURA },
   listar_cursos: { title: "Meine Kurse", ...LECTURA },
   proximos_vencimientos: { title: "Nächste Fristen", ...LECTURA },
   resumen_semanal: { title: "Wochenübersicht", ...LECTURA },

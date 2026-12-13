@@ -13,12 +13,12 @@ import { deflateSync } from "node:zlib";
 import { extname } from "node:path";
 import "./iteradores.js"; // vor unpdf: Node 20 bringt das globale Iterator nicht mit
 import { MoodleError, htmlATexto, textoOffice } from "./moodle.js";
+import { MAX_TEXTO, textoPorLectura, trozo } from "./texto.js";
 
 // PDF- und Word-Bibliotheken werden erst geladen, wenn wirklich eine solche Datei gelesen wird: Der Start ist
 // schneller und braucht weniger Arbeitsspeicher.
 const unpdf = () => import("unpdf");
 
-export const MAX_TEXTO = 60_000;
 export const PAGINAS_POR_DEFECTO = 5;
 const MAX_PAGINAS_POR_LECTURA = 20;
 const MAX_IMAGEN_BYTES = 5_000_000;
@@ -186,9 +186,22 @@ export async function textoPdf(datos) {
   return (await extractText(new Uint8Array(datos), { mergePages: true })).text;
 }
 
+/** Text der ersten `max` Seiten, einzeln (für die Fristensuche). */
+export async function paginasPdf(datos, max) {
+  const { getDocumentProxy } = await unpdf();
+  const pdf = await getDocumentProxy(new Uint8Array(datos));
+  try {
+    const salida = [];
+    for (let n = 1; n <= Math.min(pdf.numPages, max); n++) salida.push(await textoDePagina(pdf, n));
+    return salida;
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
 /**
- * Liest ein PDF. Mit `paginas` nur diesen Bereich. Ohne Bereich: den ganzen Text (bis MAX_TEXTO) und, falls es
- * gescannte Seiten gibt, höchstens `porLectura` davon als Bilder. Verarbeitet werden nur die Seiten, die auch
+ * Liest ein PDF. Mit `paginas` nur diesen Bereich (bis MAX_TEXTO). Ohne Bereich: nur den Anfang (textoPorLectura),
+ * das spart Token. Von gescannten Seiten kommen höchstens `porLectura` als Bilder. Verarbeitet werden nur die Seiten, die auch
  * ausgegeben werden: Aus einem Skript mit 400 Seiten eine einzige zu lesen, geht so fast sofort.
  */
 export async function leerPdf(datos, { paginas, porLectura = PAGINAS_POR_DEFECTO } = {}) {
@@ -205,6 +218,7 @@ async function leerPaginas(pdf, paginas, porLectura) {
   const total = pdf.numPages;
   const r = paginas ? rangoPaginas(paginas, total) : { desde: 1, hasta: total };
 
+  const tope = paginas ? MAX_TEXTO : textoPorLectura();
   const partes = [];
   const imagenes = [];
   let ultima = r.desde - 1;
@@ -226,7 +240,7 @@ async function leerPaginas(pdf, paginas, porLectura) {
         partes.push(`--- Seite ${n} (gescannt: kommt als Bild) ---`);
       } else partes.push(`--- Seite ${n} ---\n(gescannt, aber das Bild ließ sich nicht entnehmen)`);
     } else {
-      if (largo + t.length > MAX_TEXTO && n > r.desde) {
+      if (largo + t.length > tope && n > r.desde) {
         porTexto = true;
         break;
       }
@@ -240,7 +254,7 @@ async function leerPaginas(pdf, paginas, porLectura) {
   if (escaneadas) cab.push(`${escaneadas === ultima - r.desde + 1 ? "Es ist ein gescanntes PDF" : `${escaneadas} gescannte Seite(n)`}: Diese Seiten kommen als Bilder (max. ${porLectura} pro Aufruf); lies sie direkt selbst.`);
   if (ultima < r.hasta) {
     const siguiente = `${ultima + 1}-${Math.min(r.hasta, ultima + (porEscaneo ? porLectura : 10))}`;
-    cab.push(`Es fehlen ${porEscaneo ? "gescannte " : ""}Seiten${porTexto ? " (Textgrenze pro Aufruf)" : ""}. Wenn du sie für die Antwort brauchst, rufe erneut mit paginas: „${siguiente}“ auf; sonst fordere sie nicht an.`);
+    cab.push(`Es fehlen ${porEscaneo ? "gescannte " : ""}Seiten${porTexto ? " (Textgrenze pro Aufruf)" : ""}. Wenn du sie für die Antwort brauchst, rufe erneut mit paginas: „${siguiente}“ auf${paginas || porEscaneo ? "" : ` (alles Weitere: „${ultima + 1}-“)`}; sonst fordere sie nicht an.`);
   }
   const cuerpo = recortar(partes.join("\n\n"));
   return { texto: `${cab.join("\n")}\n\n${cuerpo}`, imagenes };
@@ -279,21 +293,24 @@ export async function docxAMarkdown(datos) {
  * Lesbarer Inhalt einer Datei für den Assistenten: { texto, imagenes } oder { soportado: false }.
  * `imagenes` kommt als MCP-Bildblöcke (base64).
  */
-export async function contenidoArchivo({ datos, nombre = "", tipo = "", paginas, porLectura = PAGINAS_POR_DEFECTO }) {
+export async function contenidoArchivo({ datos, nombre = "", tipo = "", paginas, desde, porLectura = PAGINAS_POR_DEFECTO }) {
   const t = tipoArchivo(nombre, tipo);
-  if (t.includes("pdf") || /\.pdf$/i.test(nombre)) return leerPdf(datos, { paginas, porLectura });
+  if (t.includes("pdf") || /\.pdf$/i.test(nombre)) {
+    if (desde) throw new MoodleError("`desde` funktioniert nicht bei PDFs. Nutze `paginas`.");
+    return leerPdf(datos, { paginas, porLectura });
+  }
   if (paginas) throw new MoodleError("Der Seitenbereich funktioniert nur bei PDFs.");
 
   if (/\.docx$/i.test(nombre) || t.includes("wordprocessingml")) {
     try {
       const md = await docxAMarkdown(datos);
-      return { texto: md ? `Word-Dokument (Markdown).\n\n${recortar(md)}` : "Word-Dokument ohne auslesbaren Text.", imagenes: [] };
+      return { texto: md ? `Word-Dokument (Markdown).\n\n${trozo(md, desde)}` : "Word-Dokument ohne auslesbaren Text.", imagenes: [] };
     } catch {
       // Wenn mammoth scheitert, wird unten das einfache Auslesen versucht.
     }
   }
   const office = textoOffice(datos, nombre);
-  if (office) return { texto: office.texto ? `Dokument ${office.tipo}.\n\n${recortar(office.texto)}` : `Dokument ${office.tipo} ohne auslesbaren Text.`, imagenes: [] };
+  if (office) return { texto: office.texto ? `Dokument ${office.tipo}.\n\n${trozo(office.texto, desde)}` : `Dokument ${office.tipo} ohne auslesbaren Text.`, imagenes: [] };
 
   if (t.startsWith("image/")) {
     if (datos.length >= MAX_IMAGEN_BYTES) return { texto: `Bild mit ${(datos.length / 1048576).toFixed(1)} MB: zu groß, um es hier zu zeigen.`, imagenes: [] };
@@ -301,7 +318,7 @@ export async function contenidoArchivo({ datos, nombre = "", tipo = "", paginas,
   }
   if (t.startsWith("text/") || t.includes("json") || t.includes("xml")) {
     const s = Buffer.from(datos).toString("utf8");
-    return { texto: recortar(t.includes("html") ? htmlATexto(s) : s), imagenes: [] };
+    return { texto: trozo(t.includes("html") ? htmlATexto(s) : s, desde), imagenes: [] };
   }
   return { soportado: false };
 }

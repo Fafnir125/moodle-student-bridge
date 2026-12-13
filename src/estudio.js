@@ -11,8 +11,8 @@ import { textoPdf } from "./archivos.js";
 import { MoodleError, fecha, hace, htmlATexto, normalizar, textoOffice } from "./moodle.js";
 import { enParalelo } from "./paralelo.js";
 import { dentroDe } from "./seguridad.js";
+import { MAX_TEXTO, lineaArchivo, rutaArchivo, textoPorLectura, trozo } from "./texto.js";
 
-const MAX_TEXTO = 60_000;
 const recortar = (t, max = MAX_TEXTO) => (t.length > max ? `${t.slice(0, max)}\n\n[Gekürzt]` : t);
 
 // ------------------------------------------------------------------ Testversuche durchsehen
@@ -122,7 +122,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
 
   herramienta(
     "revisar_intento",
-    "Sieht einen SCHON BEENDETEN Testversuch durch: jede Frage mit deiner gewählten Antwort, der Punktzahl und dem Feedback, das die Lehrperson sichtbar macht. Ideal, um aus Fehlern zu lernen. Öffnet oder verändert keine Versuche.",
+    "Sieht einen SCHON BEENDETEN Testversuch durch: Fragen, gewählte Antworten, Punkte und sichtbares Feedback. Öffnet oder verändert keine Versuche.",
     {
       cuestionario: z.string().describe("ID oder Teil des Testnamens"),
       intento: z.number().int().optional().describe("Nummer des Versuchs (Standard: der letzte beendete)"),
@@ -187,13 +187,14 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
 
   herramienta(
     "ver_actividad",
-    "Liest eine Aktivität oder ein Material des Kurses über die Modul-ID (aus der URL ...view.php?id=) oder den Namen: Textseiten, Bücher (ganz oder ein Kapitel), Verzeichnisse, Links, Textfelder und Dateien.",
+    "Liest eine Aktivität über Modul-ID oder Namen: Textseiten, Bücher, Verzeichnisse, Links, Textfelder.",
     {
       actividad: z.string().describe("Modul-ID oder Teil des Namens"),
       curso: z.string().optional(),
       capitulo: z.string().optional().describe("Nur Bücher: Nummer oder Teil des Kapiteltitels"),
+      desde: z.number().int().min(0).optional().describe("Bei gekürztem Text: ab diesem Zeichen weiterlesen"),
     },
-    async ({ actividad, curso, capitulo }) => {
+    async ({ actividad, curso, capitulo, desde }) => {
       const m = moodle();
       const mods = await modulosDe(m, await cursosObjetivo(curso));
       const n = Number(actividad);
@@ -214,7 +215,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
           const idx = archivos.find((f) => f.filename === "index.html");
           const txt = idx ? await textoDeArchivo(m, idx) : "";
           const extra = archivos.filter((f) => f !== idx);
-          return recortar([...cab, "", txt || "(leere Seite)", ...(extra.length ? ["", "Dateien der Seite:", ...extra.map((f) => `- ${f.filename} → ${f.fileurl}`)] : [])].join("\n"));
+          return trozo([...cab, ...(extra.length ? ["", "Dateien der Seite:", ...extra.map((f) => `- ${lineaArchivo(f, m.url)}`)] : []), "", txt || "(leere Seite)"].join("\n"), desde);
         }
         case "book": {
           let capitulos = [];
@@ -231,19 +232,30 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
             const k = Number(capitulo);
             const cap = Number.isInteger(k) ? lista[k - 1] : lista.find((c) => normalizar(c.title).includes(normalizar(capitulo)));
             if (!cap) return [...cab, "", "Kapitel:", ...lista.map((c, i) => `${i + 1}. ${c.title}`)].join("\n");
-            return recortar([...cab, "", `## ${cap.title}`, await textoCap(cap)].join("\n"));
+            return trozo([...cab, "", `## ${cap.title}`, await textoCap(cap)].join("\n"), desde);
           }
           const partes = [...cab, "", `Kapitel (${lista.length}):`, ...lista.map((c, i) => `${i + 1}. ${c.title}`)];
-          // Immer sechs Kapitel auf einmal; aufgehört wird, sobald die Textgrenze erreicht ist.
-          for (let i = 0; i < lista.length && partes.join("\n").length <= MAX_TEXTO; i += 6) {
+          // Immer sechs Kapitel auf einmal laden. Ausgegeben werden ganze Kapitel, bis die Textgrenze erreicht ist;
+          // den Rest holt der Assistent gezielt mit `capitulo`.
+          const limite = desde === undefined ? textoPorLectura() : MAX_TEXTO;
+          let largo = partes.join("\n").length;
+          for (let i = 0; i < lista.length; i += 6) {
             const grupo = lista.slice(i, i + 6);
             const textos = await Promise.all(grupo.map(textoCap));
-            grupo.forEach((cap, j) => partes.push("", `## ${cap.title}`, textos[j]));
+            for (const [j, cap] of grupo.entries()) {
+              const bloque = `## ${cap.title}\n${textos[j]}`;
+              if (i + j > 0 && largo + bloque.length > limite) {
+                partes.push("", `[Gekürzt: Gezeigt sind die Kapitel 1–${i + j} von ${lista.length}. Brauchst du mehr, rufe erneut mit capitulo: „${i + j + 1}“ auf; sonst fordere es nicht an.]`);
+                return partes.join("\n");
+              }
+              partes.push("", bloque);
+              largo += bloque.length + 2;
+            }
           }
-          return recortar(partes.join("\n"));
+          return trozo(partes.join("\n"), undefined, { limite: MAX_TEXTO });
         }
         case "folder":
-          return [...cab, "", `Dateien (${archivos.length}) – nutze leer_archivo oder descargar_materiales:`, ...archivos.map((f) => `- ${(f.filepath ?? "/").replace(/^\/$/, "")}${f.filename} (${Math.ceil((f.filesize ?? 0) / 1024)} KB) → ${f.fileurl}`)].join("\n");
+          return [...cab, "", `Dateien (${archivos.length}) – nutze leer_archivo oder descargar_materiales:`, ...archivos.map((f) => `- ${(f.filepath ?? "/").replace(/^\/$/, "")}${f.filename} (${Math.ceil((f.filesize ?? 0) / 1024)} KB) → ${rutaArchivo(f.fileurl, m.url)}`)].join("\n");
         case "url": {
           const enlace = (mod.contents ?? []).find((f) => f.type === "url")?.fileurl;
           return [...cab, "", `Externer Link: ${enlace ?? "(nicht verfügbar)"}`, "(Das ist eine Seite außerhalb von Moodle: Dieses MCP öffnet sie nicht.)"].join("\n");
@@ -251,7 +263,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
         case "label":
           return cab.join("\n") || "(leeres Textfeld)";
         case "resource":
-          return [...cab, "", "Dateien – nutze leer_archivo mit der URL, um den Inhalt zu lesen:", ...archivos.map((f) => `- ${f.filename} (${f.mimetype ?? "?"}) → ${f.fileurl}`)].join("\n");
+          return [...cab, "", "Dateien – nutze leer_archivo mit dem Pfad, um den Inhalt zu lesen:", ...archivos.map((f) => `- ${lineaArchivo(f, m.url)}`)].join("\n");
         case "assign":
           return [...cab, "", `Das ist eine Aufgabe: Nutze ver_tarea mit „${mod.id}“.`].join("\n");
         case "quiz":
@@ -259,7 +271,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
         case "forum":
           return [...cab, "", "Das ist ein Forum: Nutze anuncios (mit incluir_foros_generales) oder ver_discusion."].join("\n");
         default:
-          return [...cab, ...(archivos.length ? ["", "Dateien:", ...archivos.map((f) => `- ${f.filename} → ${f.fileurl}`)] : []), "", `(Typ „${mod.modname}“: Hier wird nur die Beschreibung gezeigt.)`].join("\n");
+          return [...cab, ...(archivos.length ? ["", "Dateien:", ...archivos.map((f) => `- ${lineaArchivo(f, m.url)}`)] : []), "", `(Typ „${mod.modname}“: Hier wird nur die Beschreibung gezeigt.)`].join("\n");
       }
     },
   );
@@ -287,7 +299,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
 
   herramienta(
     "novedades",
-    "Was hat sich in Moodle seit einem Zeitpunkt geändert? Neue oder aktualisierte Materialien, geänderte Aufgaben, veröffentlichte Noten, Foren mit neuen Beiträgen und Benachrichtigungen, nach Kurs gruppiert.",
+    "Was hat sich in Moodle geändert? Materialien, Aufgaben, Noten, Foren und Benachrichtigungen, nach Kurs.",
     {
       horas: z.number().int().min(1).max(24 * 60).default(24).describe("N Stunden zurückblicken (24 = seit gestern, 168 = eine Woche)"),
       curso: z.string().optional(),
@@ -345,7 +357,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
       ? "Lädt die Dateien eines Kurses (oder eines Abschnitts) herunter: liefert einen Link zu einem ZIP mit allem und Links zu jeder Datei, zum Öffnen am Handy oder im Browser. Temporäre Links, nur einmal nutzbar. Ändert nichts in Moodle."
       : "Lädt die Dateien eines Kurses (oder eines Abschnitts) auf deinen Computer, sortiert unter Downloads/moodle-student-bridge/<Kurs>/<Abschnitt>/. Lädt nicht erneut, was du schon hast. Ändert nichts in Moodle.",
     {
-      curso: z.string().describe("ID oder Teil des Kursnamens"),
+      curso: z.string().describe("Kurs-ID oder Namensteil"),
       seccion: z.string().optional().describe("Teil des Abschnittsnamens (optional)"),
       tipos: z.array(z.string()).optional().describe('Gewünschte Dateiendungen, z. B. ["pdf","pptx"] (optional: alle)'),
       solo_listar: z.boolean().default(false).describe("Nur zeigen, was heruntergeladen würde"),
@@ -457,9 +469,9 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
 
   herramienta(
     "buscar",
-    "Sucht ein Thema in einem Kurs: Namen und Beschreibungen von Abschnitten und Aktivitäten, Dateinamen und Foren. Mit en_archivos=true auch IN den PDF-, Word- und PowerPoint-Dateien (langsamer).",
+    "Sucht ein Thema in einem Kurs (Namen, Beschreibungen, Dateinamen, Foren); mit en_archivos=true auch IN den Dateien (langsamer).",
     {
-      curso: z.string().describe("ID oder Teil des Kursnamens"),
+      curso: z.string().describe("Kurs-ID oder Namensteil"),
       consulta: z.string().min(2).describe("Suchwörter"),
       en_archivos: z.boolean().default(false).describe("Auch im Inhalt der Dateien suchen (bis zu 25)"),
     },
@@ -481,7 +493,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
           if (mod.uservisible === false) continue;
           const desc = htmlATexto(mod.description ?? "");
           agregar(coincide(`${mod.name} ${desc}`), `- [${mod.modname} · ID ${mod.id}] ${mod.name} (${s.name})${desc ? `\n  ${fragmento(desc)}` : ""}`);
-          for (const f of mod.contents ?? []) if (f.type === "file" && f.filename !== "index.html") agregar(coincide(f.filename), `- [Datei] ${f.filename} in „${mod.name}“ → ${f.fileurl}`);
+          for (const f of mod.contents ?? []) if (f.type === "file" && f.filename !== "index.html") agregar(coincide(f.filename), `- [Datei] in „${mod.name}“: ${lineaArchivo(f, m.url)}`);
         }
       }
       for (const d of discusiones) {
@@ -509,7 +521,7 @@ export function registrarEstudio({ herramienta, moodle, resolverCurso, remoto = 
           const txt = textos[i];
           if (txt === null) return;
           leidos++;
-          if (txt) agregar(coincide(txt), `- [im Inhalt von ${f.filename}] in „${mod.name}“\n  ${fragmento(txt)}\n  → ${f.fileurl}`);
+          if (txt) agregar(coincide(txt), `- [im Inhalt von ${f.filename}] in „${mod.name}“\n  ${fragmento(txt)}\n  → ${rutaArchivo(f.fileurl, m.url)}`);
         });
       }
       if (!hits.length) return `Nicht gefunden: „${consulta}“ in ${c.fullname}${en_archivos ? ` (${leidos} Dateien im Inhalt durchsucht)` : ". Versuche es mit en_archivos=true, um auch in PDF-Dateien und Dokumenten zu suchen"}.`;

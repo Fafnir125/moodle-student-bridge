@@ -18,10 +18,7 @@ export function enlaceEntregaEvento(e) {
 
 export function formatearEvento(e) {
   const accion = e.action?.actionable ? ` · offen: ${e.action.name}` : "";
-  const entregar = e.action?.actionable ? enlaceEntregaEvento(e) : null;
-  return `- ${nombreEvento(e)}\n  Kurs: ${e.course?.fullname ?? "?"} · Typ: ${e.modulename ?? e.eventtype}\n  Fällig: ${fecha(e.timesort)} (${faltan(e.timesort)})${accion}\n  ${e.url}${
-    entregar ? `\n  📤 In Moodle abgeben: ${entregar}` : ""
-  }`;
+  return `- ${nombreEvento(e)} — ${e.course?.fullname ?? "?"} (${TIPOS[e.modulename] ?? e.modulename ?? e.eventtype})\n  Fällig: ${fecha(e.timesort)} (${faltan(e.timesort)})${accion}${e.url ? `\n  ${e.url}` : ""}`;
 }
 
 /** Daten eines Termins für das Fristen-Widget. */

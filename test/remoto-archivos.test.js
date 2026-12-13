@@ -131,7 +131,7 @@ test("Remote mit Dateien: über Link herunterladen und mit dem Moodle-Link abgeb
     const v = texto(await c.callTool({ name: "ver_tarea", arguments: { tarea: "informe" } }));
     assert.ok(v.includes(`📤 In Moodle abgeben oder bearbeiten (lade dort deine Datei hoch): ${moodle.url}${entregar}`), v);
     const l = texto(await c.callTool({ name: "listar_tareas", arguments: {} }));
-    assert.ok(l.includes(`${moodle.url}${entregar}`), l);
+    assert.ok(l.includes("Modul 700"), l);
     assert.ok(!l.includes(TOKEN), "el enlace de entrega no lleva el token");
 
     // 3. Ya no existe la página de subida del servidor
@@ -200,7 +200,7 @@ test("Widgets: Fristen und Noten liefern Widget, Daten dafür und den üblichen 
     }
 
     const v = await c.callTool({ name: "proximos_vencimientos", arguments: { dias: 7 } });
-    assert.ok(texto(v).includes("📤 In Moodle abgeben"), "el texto de respaldo no cambia");
+    assert.ok(texto(v).includes("/mod/assign/view.php?id=700"), "el texto de respaldo no cambia");
     const [tarea, quiz] = v.structuredContent.eventos;
     assert.equal(tarea.nombre, "Informe final");
     assert.equal(tarea.tipo, "Aufgabe");

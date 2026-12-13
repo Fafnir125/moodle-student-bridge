@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "moodle-student-bridge",
   "display_name": "Moodle Student Bridge (Deutsch)",
-  "version": "1.12.0-de.1",
+  "version": "1.13.0-de.1",
   "description": "Verbindet Claude mit deinem Moodle: Fristen, Aufgaben, Tests, Dateien, Ankündigungen und Noten.",
   "long_description": "Nutzt dein eigenes Token der Moodle-App (Dienst moodle_mobile_app) und braucht deshalb kein API-Token der Hochschule. Standardmäßig wird nur gelesen. Der optionale Schreibmodus (Abgaben, Mitteilungen, Forenbeiträge) arbeitet immer in zwei Schritten: Vorschau mit allen Prüfungen und Hinweisen, dann Bestätigung mit einem Code. Deutsche, beschleunigte Fassung des Projekts von MattSeb15.",
   "author": {
@@ -98,6 +98,14 @@
     }
   },
   "tools": [
+    {
+      "name": "fristen_suchen",
+      "description": "Fristen aus Infotexten, Ankündigungen, Syllabus, erster Präsentation und Kalender"
+    },
+    {
+      "name": "schwerpunkte_suchen",
+      "description": "Schwerpunkte und Anforderungen für Klausur, Präsentation, Gruppen- oder Hausarbeit"
+    },
     {
       "name": "resumen_semanal",
       "description": "Alles Anstehende und Neue in einem Aufruf"

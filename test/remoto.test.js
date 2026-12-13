@@ -60,7 +60,7 @@ test("Remote-Server: Routen, Schlüssel und Werkzeuge über HTTP", async () => {
     assert.ok(nombres.includes("resumen_semanal") && nombres.includes("asistencia"));
     assert.ok(nombres.includes("descargar_materiales") && nombres.includes("archivos_privados"), "en remoto descarga con enlaces");
     assert.ok(!nombres.some((n) => n.startsWith("preparar_")), "sin modo escritura");
-    assert.equal((await c.listPrompts()).prompts.length, 5);
+    assert.equal((await c.listPrompts()).prompts.length, 7);
     await c.close();
   } finally {
     srv.kill();

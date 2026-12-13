@@ -94,7 +94,7 @@ test("Anonimizador.preparar lässt Lehrende und das eigene Konto aus", async () 
 // ---------------- prompts
 
 test("Prompts: alle erzeugen Anweisungen mit echten Werkzeugen, und die zum Lernen verlangen Ehrlichkeit", () => {
-  const herramientas = ["resumen_semanal", "calendario", "asistencia", "resumen_notas", "novedades", "cuestionarios", "revisar_intento", "ver_tarea"];
+  const herramientas = ["fristen_suchen", "schwerpunkte_suchen", "resumen_semanal", "calendario", "asistencia", "resumen_notas", "novedades", "cuestionarios", "revisar_intento", "ver_tarea"];
   for (const [nombre, p] of Object.entries(PROMPTS)) {
     const t = p.texto({ curso: "Física", tarea: "Guía 6", tema: "Ohm", horas: "24" });
     assert.ok(t.length > 100, nombre);

@@ -29,6 +29,22 @@ mit jedem Moodle, in dem die mobile App freigeschaltet ist.
 > [Schreibmodus](#schreibmodus-optional) (abgeben, Abgaben ändern oder löschen, Mitteilungen, Foren) musst du
 > bewusst einschalten, und er fragt immer nach einer Bestätigung.
 
+## Die zwei Hauptfunktionen
+
+**1. Fristen finden, auch ohne Kalendereintrag** (`fristen_suchen`)<br>
+*„Welche Fristen habe ich?“* – Viele Lehrende tragen Termine nicht in den Moodle-Kalender ein. Deshalb durchsucht
+diese Fassung die Kurse selbst: Infotextfelder, Abschnittstexte, Aufgaben, Ankündigungen, Syllabus und die erste
+Präsentation, dazu den Kalender. Du bekommst Datum, verbleibende Tage und die **Quelle** (zum Beispiel „Folie 3“).
+Passt ein Wochentag nicht zum Datum, gibt es eine Warnung: Dann stammt die Folie oft aus einem alten Semester.
+
+**2. Schwerpunkte finden** (`schwerpunkte_suchen`)<br>
+*„Was sind die Schwerpunkte für die Klausur in Pädagogik?“* – ebenso für Präsentation, Gruppenarbeit und Hausarbeit.
+Syllabus und erste Präsentation werden zuerst gelesen, danach bis zu 23 weitere Dateien, Infotexte und Ankündigungen.
+
+Beide suchen auf deinem Gerät und geben nur die passenden Stellen an die KI. Es bleibt eine **automatische
+Textsuche**: Gescannte Dateien ohne Text und ungewöhnliche Formulierungen kann sie verpassen. Was sie nicht lesen
+konnte, nennt sie. Prüfe wichtige Termine an der angegebenen Quelle.
+
 ## Was diese Fassung anders macht
 
 - **Deutsch:** alle Ausgaben, Widgets, Schnellbefehle, Fehlermeldungen und Anleitungen. Datum und Uhrzeit im deutschen Format.
@@ -48,11 +64,21 @@ mit jedem Moodle, in dem die mobile App freigeschaltet ist.
 
 Wie viel du im Alltag merkst, hängt von deinem Moodle und deiner Verbindung ab.
 
+- **Weniger Token:** Lange Dateien kommen erst mit dem Anfang, Kurse gekürzt und mit kurzen Links. Gemessen in Zeichen an nachgebauten Beispielen:
+
+| An die KI geschickt | Original | Diese Fassung |
+|---|---:|---:|
+| Kurs mit 14 Abschnitten ansehen | 43.303 | **28.038** |
+| PowerPoint mit 40 Folien öffnen | 29.350 | **15.299** |
+| Fristen aus 5 Kursen, 15 Präsentationen durchsucht | – | **2.700** |
+
 **Bewusst gleich geblieben:** die Namen der Werkzeuge (`ver_tarea` …), ihre Parameter und die
 `MOODLE_…`-Einstellungen. So laufen bestehende Einrichtungen ohne Änderung weiter.
 
 ## Was du fragen kannst
 
+- *„Welche Fristen habe ich in den nächsten vier Wochen?“*
+- *„Was sind die Anforderungen für die Gruppenarbeit in Pädagogik?“*
 - *„Was steht diese Woche an?“*
 - *„Sieh dir die Aufgabe zum Physikprojekt an und mach mir einen Plan nach dem Bewertungsraster.“*
 - *„Lies das PDF zu den Keplerschen Gesetzen und fasse es zusammen.“*
@@ -173,6 +199,8 @@ Die Namen sind spanisch, aber du musst sie nicht kennen: Claude wählt sie selbs
 
 | Werkzeug | Was es tut |
 |---|---|
+| `fristen_suchen` | **Fristen** aus Infotexten, Ankündigungen, Syllabus, erster Präsentation und Kalender, mit Quelle |
+| `schwerpunkte_suchen` | **Schwerpunkte und Anforderungen** für Klausur, Präsentation, Gruppen- oder Hausarbeit |
 | `resumen_semanal` | Alles Anstehende und Neue in einem Aufruf |
 | `proximos_vencimientos` | Zeitleiste: was in den nächsten N Tagen fällig ist (und was überfällig ist) |
 | `calendario` | Kalender Tag für Tag: Abgaben, Tests, Termine mit Anwesenheit und Veranstaltungen; als .ics oder Abo-Link |
@@ -206,6 +234,8 @@ Kurse und Aufgaben lassen sich über die ID oder einen Teil des Namens angeben (
 
 | Befehl | Was er tut |
 |---|---|
+| `/fristen` | Alle Fristen, die nächste zuerst |
+| `/schwerpunkte` | Themen und Anforderungen für Klausur, Präsentation, Gruppen- oder Hausarbeit |
 | `/semana` | Wochenplan: Abgaben, Tests, Termine, Anwesenheit und Prioritäten |
 | `/como-voy` | Noten, Anwesenheit und Rückstände je Fach und was zuerst dran ist |
 | `/ponme-al-dia` | Was sich in den letzten N Stunden geändert hat (Standard 72) |
@@ -324,6 +354,7 @@ Vorname oder Spitzname in einem Text wird nicht erkannt.
 | `MOODLE_TZ` | Zeitzone (Standard: die des Systems) |
 | `MOODLE_DESCARGAS` | Ordner für Downloads (Standard `~/Downloads/moodle-student-bridge`) |
 | `MOODLE_PAGINAS_POR_LECTURA` | Gescannte PDF-Seiten pro Aufruf (Standard `5`, höchstens `20`) |
+| `MOODLE_TEXTO_POR_LECTURA` | Zeichen beim ersten Lesen einer langen Datei (Standard `15000`; `60000` wie im Original) |
 | `MOODLE_ASISTENCIA_MINIMA` | Verlangte Anwesenheit in Prozent (Standard `70`; `0` ohne Vorgabe) |
 | `MOODLE_OCULTAR_NO_SOPORTADAS` | `0` zeigt auch Werkzeuge, die dein Moodle nicht unterstützt |
 | `MOODLE_ESCRITURA` | `1` schaltet den Schreibmodus ein |

@@ -11,6 +11,8 @@ import { datosEvento, formatearEvento, resumen } from "./resumen.js";
 import { analizarTarea, describirEntrega, registrarEscritura } from "./escritura.js";
 import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA, limpiarSecretos } from "./seguridad.js";
 import { registrarEstudio } from "./estudio.js";
+import { registrarFristen } from "./fristen.js";
+import { registrarSchwerpunkte } from "./schwerpunkte.js";
 import { registrarOrganizacion } from "./organizacion.js";
 import { registrarAsistencia } from "./asistencia.js";
 import { Sitios, leerSitios } from "./sitios.js";
@@ -23,10 +25,10 @@ import { createHash } from "node:crypto";
 import { faltantes, funcionesDelSitio, noSoportadas, ocultarActivo } from "./compatibilidad.js";
 import { arbolNotas, enlaceNavegador, metaUi, registrarWidgets, sanear, vistaPrevia } from "./widgets.js";
 import { anotacionesDe } from "./anotaciones.js";
+import { MAX_TEXTO, acortar, lineaArchivo, urlCompleta } from "./texto.js";
 
 cargarEnv();
 
-const MAX_TEXTO = 60_000;
 
 const activado = (v) => ["1", "true"].includes(process.env[v] ?? "");
 
@@ -93,14 +95,19 @@ const anonimo = new Anonimizador({
 });
 sitios.alCambiar.push(() => (anonimo.listoHasta = 0));
 
-const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.12.0-de.1" };
+const INFO_SERVIDOR = { name: "moodle-student-bridge", version: "1.13.0-de.1" };
 const OPCIONES_SERVIDOR = {
     instructions:
       "Werkzeuge für das eigene Moodle von Studierenden. Antworte auf Deutsch, sofern nicht anders gewünscht. Lesende Werkzeuge darfst du frei nutzen. " +
+      "Im Mittelpunkt stehen Fristen. Sie stehen oft NICHT im Moodle-Kalender, sondern in Infotexten, Ankündigungen oder der ersten Präsentation: " +
+      "Nutze bei Fragen nach Fristen, Abgaben oder Prüfungen zuerst fristen_suchen; proximos_vencimientos und calendario kennen nur den Kalender. " +
+      "Nenne Datum, Uhrzeit, verbleibende Tage und Quelle, das Nächste zuerst. " +
+      "Bei Fragen nach Schwerpunkten, Themen oder Anforderungen für Klausur, Präsentation, Gruppen- oder Hausarbeit nutze zuerst schwerpunkte_suchen. Biete Hochladen und Abgeben nicht von dir aus an. " +
+      (!MODO_ESCRITURA ? "" :
       "Falls es preparar_*-Werkzeuge gibt (Schreibmodus aktiviert): Rufe `confirmar` NIEMALS von dir aus auf. " +
       "Zeige die vollständige Zusammenfassung von preparar_* (samt Hinweisen und Sperren) und rufe `confirmar` erst " +
       "auf, nachdem genau diese Aktion ausdrücklich freigegeben wurde. Verlangt die Aufgabe eine Eigenständigkeitserklärung, " +
-      "zeige sie und bitte um Zustimmung, bevor du aceptar_declaracion=true verwendest." +
+      "zeige sie und bitte um Zustimmung, bevor du aceptar_declaracion=true verwendest.") +
       (MODO_ANONIMO
         ? " Anonymer Modus aktiv: Mitstudierende erscheinen als Alias „Studi-XXXX“. Versuche nicht, ihre echten Namen herzuleiten; nutze den Alias (er funktioniert auch als Empfänger von Mitteilungen)."
         : "") +
@@ -228,19 +235,22 @@ async function resolverTarea(tarea, curso) {
   );
 }
 
-const listaArchivos = (archivos = []) =>
-  archivos.map((f) => `- ${f.filename} (${f.mimetype ?? "?"}) → ${f.fileurl}`).join("\n");
+const listaArchivos = (archivos = []) => archivos.map((f) => `- ${lineaArchivo(f, moodle().url)}`).join("\n");
 
 // ---------------------------------------------------------------- Werkzeuge
 
-herramienta("quien_soy", "Zeigt das verbundene Konto und die verbundene Moodle-Seite (praktisch, um das Token zu prüfen).", {}, async () => {
+// Die beiden Hauptfunktionen stehen vorn: Fristen und Schwerpunkte für Klausur, Präsentation und Gruppenarbeit.
+registrarFristen({ herramienta, moodle, resolverCurso });
+registrarSchwerpunkte({ herramienta, moodle, resolverCurso });
+
+herramienta("quien_soy", "Zeigt Konto und Moodle-Seite.", {}, async () => {
   const s = await moodle().sitio();
   return `Konto: ${s.fullname} (${s.username}, ID ${s.userid})\nSeite: ${s.sitename}\nURL: ${s.siteurl}\nMoodle-Version: ${s.release}`;
 });
 
 herramienta(
   "listar_cursos",
-  "Listet die Kurse auf, in denen man eingeschrieben ist.",
+  "Meine Kurse mit IDs.",
   {},
   async () => {
     const m = moodle();
@@ -265,7 +275,7 @@ herramienta(
 
 herramienta(
   "proximos_vencimientos",
-  "Zeitleiste: Aktivitäten mit naher oder abgelaufener Frist (Aufgaben, Tests, Foren …). Gut für Erinnerungen.",
+  "Nur der Moodle-Kalender: Aktivitäten mit naher oder abgelaufener Frist. Fristen aus Kurstexten und Präsentationen findet fristen_suchen.",
   {
     dias: z.number().int().min(1).max(180).default(14).describe("Wie viele Tage im Voraus"),
     incluir_vencidas: z.boolean().default(true).describe("Überfällige Aktivitäten der letzten 7 Tage einschließen"),
@@ -273,7 +283,7 @@ herramienta(
   async ({ dias = 14, incluir_vencidas = true }) => {
     const eventos = await moodle().vencimientos({ adelante: dias * 86400, atras: incluir_vencidas ? 7 * 86400 : 0 });
     const datos = { dias, eventos: eventos.map(datosEvento) };
-    if (!eventos.length) return { texto: `Keine Aktivitäten mit Frist in den nächsten ${dias} Tagen.`, datos };
+    if (!eventos.length) return { texto: `Im Moodle-Kalender steht für die nächsten ${dias} Tage nichts. Fristen können trotzdem in Kurstexten oder Präsentationen stehen: fristen_suchen.`, datos };
     return { texto: eventos.map(formatearEvento).join("\n"), datos };
   },
   { ui: "vencimientos" },
@@ -281,7 +291,7 @@ herramienta(
 
 herramienta(
   "resumen_semanal",
-  "Übersicht über alles Wichtige in einem Aufruf: nahe und überfällige Abgaben, offene Tests, aktuelle Ankündigungen und ungelesene Benachrichtigungen. Passt zu „Was steht an?“ oder „Was gibt es Neues?“.",
+  "Übersicht in einem Aufruf: Abgaben aus dem Moodle-Kalender, aktuelle Ankündigungen und ungelesene Benachrichtigungen („Was gibt es Neues?“). Für Fristen zusätzlich fristen_suchen.",
   { dias: z.number().int().min(1).max(60).default(7).describe("Tage im Voraus für Abgaben") },
   async ({ dias = 7 }) => resumen(moodle(), { dias, conDatos: true }),
   { ui: "inicio" },
@@ -289,7 +299,7 @@ herramienta(
 
 herramienta(
   "notificaciones",
-  "Benachrichtigungen aus der Moodle-Glocke: veröffentlichte Bewertungen, Feedback, Forumsbeiträge, Änderungen an Aufgaben usw. Markiert sie nicht als gelesen.",
+  "Benachrichtigungen der Moodle-Glocke (Bewertungen, Feedback, Foren, Änderungen). Markiert nichts als gelesen.",
   {
     solo_no_leidas: z.boolean().default(false).describe("Nur ungelesene zeigen"),
     limite: z.number().int().min(1).max(100).default(20),
@@ -325,7 +335,7 @@ herramienta(
 
 herramienta(
   "mensajes",
-  "Unterhaltungen aus den Moodle-Mitteilungen (von Lehrenden oder Mitstudierenden) mit der jeweils letzten Nachricht.",
+  "Private Unterhaltungen mit der jeweils letzten Nachricht.",
   { limite: z.number().int().min(1).max(50).default(10) },
   async ({ limite = 10 }) => {
     const { userid } = await moodle().sitio();
@@ -360,9 +370,9 @@ herramienta(
 
 herramienta(
   "anuncios",
-  "Ankündigungen der Lehrenden und aktuelle Forumsdiskussionen. Standardmäßig nur die Ankündigungsforen.",
+  "Ankündigungen der Lehrenden (Kursnachrichten), auf Wunsch auch andere Foren.",
   {
-    curso: z.string().optional().describe("ID oder Teil des Kursnamens (optional)"),
+    curso: z.string().optional().describe("Kurs-ID oder Namensteil"),
     dias: z.number().int().min(1).max(365).default(30).describe("Höchstalter in Tagen"),
     incluir_foros_generales: z.boolean().default(false).describe("Auch normale Diskussionsforen einschließen"),
   },
@@ -401,7 +411,7 @@ herramienta(
 
 herramienta(
   "ver_discusion",
-  "Zeigt eine vollständige Forumsdiskussion (Ankündigung und Antworten) mit Anhängen.",
+  "Eine Forumsdiskussion oder Ankündigung vollständig, mit Antworten und Anhängen.",
   { discusion: z.number().int().describe("ID der Diskussion (steht in anuncios)") },
   async ({ discusion }) => {
     const r = await moodle().llamar("mod_forum_get_discussion_posts", { discussionid: discusion, sortby: "created", sortdirection: "ASC" });
@@ -424,8 +434,8 @@ herramienta(
     };
     const texto = r.posts
       .map((p) => {
-        const adj = (p.attachments ?? []).map((a) => `  · ${a.filename} → ${a.url ?? a.fileurl}`).join("\n");
-        return `## ${p.subject}\n${p.author?.fullname ?? "?"} · ${fecha(p.timecreated)}\n${htmlATexto(p.message)}${adj ? `\nAdjuntos:\n${adj}` : ""}`;
+        const adj = (p.attachments ?? []).map((a) => `  · ${lineaArchivo({ filename: a.filename, fileurl: a.url ?? a.fileurl }, moodle().url)}`).join("\n");
+        return `## ${p.subject}\n${p.author?.fullname ?? "?"} · ${fecha(p.timecreated)}\n${htmlATexto(p.message)}${adj ? `\nAnhänge:\n${adj}` : ""}`;
       })
       .join("\n\n");
     return { texto, datos };
@@ -435,9 +445,9 @@ herramienta(
 
 herramienta(
   "cuestionarios",
-  "Online-Tests/Prüfungen: wann sie öffnen und schließen, Zeitbegrenzung, genutzte Versuche und beste Note.",
+  "Online-Tests: Öffnen und Schließen, Zeitbegrenzung, genutzte Versuche, beste Note.",
   {
-    curso: z.string().optional().describe("ID oder Teil des Kursnamens (optional)"),
+    curso: z.string().optional().describe("Kurs-ID oder Namensteil"),
     solo_disponibles: z.boolean().default(false).describe("Nur Tests, die offen sind oder bald öffnen"),
   },
   async ({ curso, solo_disponibles = false }) => {
@@ -465,27 +475,31 @@ herramienta(
 
 herramienta(
   "listar_tareas",
-  "Listet die Aufgaben (mod_assign) mit ihren Fristen und dem Link zum Abgeben in Moodle auf. Lässt sich nach Kurs filtern.",
+  "Aufgaben (mod_assign) mit Fälligkeitsdatum, die nächste zuerst.",
   {
-    curso: z.string().optional().describe("ID oder Teil des Kursnamens (optional)"),
+    curso: z.string().optional().describe("Kurs-ID oder Namensteil"),
     solo_futuras: z.boolean().default(false).describe("Nur Aufgaben, deren Fälligkeitsdatum noch nicht vorbei ist"),
   },
   async ({ curso, solo_futuras = false }) => {
     const c = await resolverCurso(curso);
     const ahora = Date.now() / 1000;
+    const grupo = (t) => (!t.duedate ? 1 : t.duedate > ahora ? 0 : 2);
     const tareas = (await moodle().tareas(c ? [c.id] : undefined))
       .filter((t) => !solo_futuras || !t.duedate || t.duedate > ahora)
-      .sort((a, b) => (a.duedate || Infinity) - (b.duedate || Infinity));
+      // Das Nächste zuerst, dann Aufgaben ohne Datum, zuletzt die vergangenen (neueste zuerst).
+      .sort((a, b) => grupo(a) - grupo(b) || (grupo(a) === 2 ? b.duedate - a.duedate : (a.duedate || 0) - (b.duedate || 0)));
     if (!tareas.length) return "Keine Aufgaben.";
-    return tareas
-      .map((t) => `- [${t.id}] ${t.name} — ${t.cursoCorto}\n  Fällig: ${fecha(t.duedate)}${t.duedate ? ` (${faltan(t.duedate)})` : ""}\n  📤 In Moodle abgeben: ${moodle().enlaceEntrega(t.cmid)}`)
+    return `Link zu einer Aufgabe: ${moodle().url}/mod/assign/view.php?id=<Modul>\n` + tareas
+      .map((t) => {
+        return `- [${t.id} · Modul ${t.cmid}] ${t.name} — ${t.cursoCorto} · ${t.duedate ? `fällig ${fecha(t.duedate)} (${faltan(t.duedate)})` : "ohne Datum in Moodle"}`;
+      })
       .join("\n");
   },
 );
 
 herramienta(
   "ver_tarea",
-  "Zeigt eine Aufgabe vollständig: Aufgabentext, Fristen, Anhänge, Status meiner Abgabe, Feedback und den Link zum Abgeben. Um eine Datei hochzuladen, gib den Link 📤 weiter: Er öffnet die Aufgabe in Moodle direkt zum Hochladen.",
+  "Eine Aufgabe vollständig: Aufgabentext, Fristen, Anhänge, Status meiner Abgabe, Feedback und Link zum Abgeben in Moodle.",
   {
     tarea: z.string().describe("ID der Aufgabe (oder Modul-ID aus der URL view.php?id=) oder Teil ihres Namens"),
     curso: z.string().optional().describe("ID oder Name des Kurses zur Unterscheidung (optional)"),
@@ -583,22 +597,24 @@ herramienta(
 
 herramienta(
   "ver_curso",
-  "Zeigt den Inhalt eines Kurses: Abschnitte, Aktivitäten, Materialien und Dateien.",
+  "Inhalt eines Kurses: Abschnitte, Aktivitäten, Dateien. Lange Texte sind gekürzt; mit seccion kommt ein Abschnitt vollständig.",
   {
-    curso: z.string().describe("ID oder Teil des Kursnamens"),
-    seccion: z.string().optional().describe("Nach Teil des Abschnittsnamens filtern (optional)"),
+    curso: z.string().describe("Kurs-ID oder Namensteil"),
+    seccion: z.string().optional().describe("Teil des Abschnittsnamens"),
   },
   async ({ curso, seccion }) => {
     const c = await resolverCurso(curso);
     const secciones = await moodle().contenidosCurso(c.id);
     const q = seccion ? normalizar(seccion) : null;
-    const salida = [`# ${c.fullname}`];
+    const base = moodle().url;
+    const salida = [`# ${c.fullname}`, `Links: Aktivität = ${base}/mod/<Typ>/view.php?id=<ID> · Datei = ${base} + Pfad (leer_archivo nimmt den Pfad direkt)`];
     const datos = { curso: c.fullname, url: `${moodle().url}/course/view.php?id=${c.id}`, secciones: [] };
     for (const s of secciones) {
       if (q && !normalizar(s.name).includes(q)) continue;
       if (!s.modules.length && !s.summary) continue;
       salida.push("", `## ${s.name}`);
-      if (s.summary) salida.push(htmlATexto(s.summary));
+      // Ganzer Kurs: lange Texte gekürzt. Ein einzelner Abschnitt kommt vollständig.
+      if (s.summary) salida.push(q ? htmlATexto(s.summary) : acortar(htmlATexto(s.summary), 400, `ganz mit seccion: „${s.name}“`));
       const sec = { nombre: s.name, resumen: s.summary ? htmlATexto(s.summary).slice(0, 600) : null, actividades: [] };
       datos.secciones.push(sec);
       for (const m of s.modules) {
@@ -612,10 +628,15 @@ herramienta(
           completada: estado == null ? null : estado === 1 || estado === 2,
           archivos: (m.contents ?? []).filter((f) => f.type === "file").slice(0, 20).map((f) => ({ nombre: f.filename, url: enlaceNavegador(f.fileurl) })),
         });
-        salida.push(`- [${m.modname} · ID ${m.id}] ${m.name}${m.url ? ` → ${m.url}` : ""}`);
-        if (m.description) salida.push(`  ${htmlATexto(m.description).replace(/\n/g, "\n  ")}`);
+        const deducible = m.url === `${base}/mod/${m.modname}/view.php?id=${m.id}`;
+        salida.push(`- [${m.modname} · ID ${m.id}] ${m.name}${m.url && !deducible ? ` → ${m.url}` : ""}`);
+        if (m.description) {
+          const desc = htmlATexto(m.description);
+          salida.push(`  ${(q ? desc : acortar(desc, 250, `ganz mit ${m.modname === "assign" ? "ver_tarea" : "ver_actividad"} ${m.id}`)).replace(/\n/g, "\n  ")}`);
+        }
         for (const f of m.contents ?? []) {
-          if (f.type === "file") salida.push(`    · ${f.filename} → ${f.fileurl}`);
+          if (f.type === "file" && f.filename === "index.html" && ["page", "book"].includes(m.modname)) continue; // liest ver_actividad
+          if (f.type === "file") salida.push(`    · ${lineaArchivo(f, base)}`);
           else if (f.type === "url") salida.push(`    · externer Link → ${f.fileurl}`);
         }
       }
@@ -632,13 +653,16 @@ herramienta(
 
 herramienta(
   "leer_archivo",
-  "Lädt eine Moodle-Datei (pluginfile-URL aus ver_tarea, ver_curso oder ver_discusion) und liefert ihren Inhalt: PDF (Text nach Seiten; gescannte Seiten kommen als Bilder, die du selbst liest), Word als Markdown mit Tabellen, PowerPoint, Excel als Tabellen, HTML, Text und Bilder. Nutze bei langen oder gescannten PDFs `paginas`, um nur einen Bereich anzufordern; fordere nicht mehr Seiten an als nötig.",
+  "Liest eine Moodle-Datei (Pfad aus ver_tarea, ver_curso oder ver_discusion): PDF, Word, PowerPoint, Excel, HTML, Text, Bilder. Gescannte PDF-Seiten kommen als Bilder, die du selbst liest. Ohne Bereich kommt bei langen Dateien nur der Anfang; hole gezielt mehr mit `paginas` (PDF) oder `desde`. Soll das ganze Dokument gelesen werden, nimm gleich paginas=\"1-\" bzw. desde=0.",
   {
-    url: z.string().url().describe("fileurl der Datei in Moodle"),
-    paginas: z.string().optional().describe('Nur PDFs: Seitenbereich, z. B. "6-10", "7" oder "12-" (optional)'),
+    url: z.string().min(1).describe("Pfad (/pluginfile.php/…) oder volle URL der Datei"),
+    paginas: z.string().optional().describe('Nur PDFs: Bereich, z. B. "6-10", "7", "12-" oder "1-" für alles'),
+    desde: z.number().int().min(0).optional().describe("Nicht bei PDFs: ab diesem Zeichen lesen (0 = viel Text ab Anfang)"),
   },
-  async ({ url, paginas }) => {
+  async ({ url: ruta0, paginas, desde }) => {
     const m = moodle();
+    const url = urlCompleta(ruta0, m.url);
+    if (!URL.canParse(url)) throw new MoodleError(`Ungültiger Dateipfad: „${ruta0}“. Nutze den Pfad aus ver_curso, ver_tarea oder ver_discusion.`);
     if (new URL(url).origin !== new URL(m.url).origin) throw new MoodleError("Die URL gehört nicht zur eingerichteten Moodle-Seite.");
     let ruta, tipo, datos, cab;
     if (MODO_REMOTO) {
@@ -654,7 +678,7 @@ herramienta(
       tipo = tipoArchivo(ruta, tipo);
       cab = `Datei gespeichert unter: ${ruta}\nTyp: ${tipo}\n`;
     }
-    const c = await contenidoArchivo({ datos, nombre: ruta, tipo, paginas, porLectura: paginasPorLectura() });
+    const c = await contenidoArchivo({ datos, nombre: ruta, tipo, paginas, desde, porLectura: paginasPorLectura() });
     if (c.soportado === false) return `${cab}Der Text dieses Formats lässt sich nicht auslesen${MODO_REMOTO ? "; lade die Datei über den Link herunter" : "; öffne sie über den angegebenen Pfad"}.`;
     if (!c.imagenes.length) return `${cab}${c.texto}`;
     return { content: [{ type: "text", text: `${cab}${c.texto}` }, ...c.imagenes.map((i) => ({ type: "image", data: i.data, mimeType: i.mimeType }))] };
@@ -663,8 +687,8 @@ herramienta(
 
 herramienta(
   "calificaciones",
-  "Zeigt meine Bewertungen in einem Kurs (Bewertungsübersicht).",
-  { curso: z.string().describe("ID oder Teil des Kursnamens") },
+  "Meine Bewertungen in einem Kurs.",
+  { curso: z.string().describe("Kurs-ID oder Namensteil") },
   async ({ curso }) => {
     const c = await resolverCurso(curso);
     const { userid } = await moodle().sitio();
@@ -687,11 +711,14 @@ herramienta(
   { ui: "calificaciones" },
 );
 
+/** So viele Studierende stehen im Text; das Widget zeigt immer alle. */
+const MAX_PERSONAS = 100;
+
 herramienta(
   "participantes",
-  "Teilnehmerliste eines Kurses (Lehrende und Mitstudierende) mit Rolle und letztem Zugriff. Lässt sich nach einer DEINER Gruppen, nach Name oder Rolle filtern. Moodle zeigt Studierenden die Mitglieder fremder Gruppen nicht.",
+  "Teilnehmende eines Kurses mit Rolle und letztem Zugriff; filterbar nach eigener Gruppe, Name oder Rolle.",
   {
-    curso: z.string().describe("ID oder Teil des Kursnamens"),
+    curso: z.string().describe("Kurs-ID oder Namensteil"),
     grupo: z.string().optional().describe("Name oder ID einer deiner Gruppen, oder „mein“ für deine Gruppe"),
     buscar: z.string().optional().describe("Teil des Namens der Person"),
     rol: z.enum(["todos", "estudiantes", "profesores"]).default("todos"),
@@ -722,7 +749,7 @@ herramienta(
     if (rol === "estudiantes") us = us.filter((u) => !esProfesor(u));
     if (!us.length) return "Keine passenden Teilnehmer/innen.";
     const fila = (u) =>
-      `- ${u.fullname}${u.id === userid ? " (du)" : ""} · ${(u.roles ?? []).map(nombreRol).join(", ") || "ohne Rolle"} · letzter Zugriff auf den Kurs: ${hace(u.lastcourseaccess)}${
+      `- ${u.fullname}${u.id === userid ? " (du)" : ""} · ${(u.roles ?? []).map(nombreRol).join(", ") || "ohne Rolle"} · zuletzt im Kurs: ${hace(u.lastcourseaccess)}${
         incluir_correos && u.email ? ` · ${u.email}` : ""
       }`;
     const profes = us.filter(esProfesor).sort((a, b) => a.fullname.localeCompare(b.fullname));
@@ -742,7 +769,8 @@ herramienta(
       `# Teilnehmer/innen · ${c.fullname}${g ? ` · Gruppe ${g.name}` : ""}`,
       `${us.length} Teilnehmer/innen gefunden`,
       ...(profes.length ? ["", `## Lehrende (${profes.length})`, ...profes.map(fila)] : []),
-      ...(alumnos.length ? ["", `## Studierende (${alumnos.length})`, ...alumnos.map(fila)] : []),
+      ...(alumnos.length ? ["", `## Studierende (${alumnos.length})`, ...alumnos.slice(0, MAX_PERSONAS).map(fila)] : []),
+      ...(alumnos.length > MAX_PERSONAS ? [`… und ${alumnos.length - MAX_PERSONAS} weitere. Grenze mit buscar (Name) oder grupo ein, wenn du sie brauchst.`] : []),
     ].join("\n");
     return { texto, datos };
   },
@@ -751,8 +779,8 @@ herramienta(
 
 herramienta(
   "mis_grupos",
-  "Meine Gruppen in jedem Kurs (oder in einem) mit ihren Mitgliedern sowie die Namen der übrigen Gruppen. Praktisch, um zu wissen, mit wem man eine Gruppenarbeit macht.",
-  { curso: z.string().optional().describe("ID oder Teil des Kursnamens (optional: alle)") },
+  "Meine Gruppen mit Mitgliedern und die Namen der übrigen Gruppen.",
+  { curso: z.string().optional().describe("Kurs-ID oder Namensteil (ohne: alle)") },
   async ({ curso }) => {
     const m = moodle();
     const { userid } = await m.sitio();
@@ -819,7 +847,7 @@ const FUNCIONALIDADES = [
 
 herramienta(
   "estado_conexion",
-  "Diagnose: prüft, ob das Token funktioniert, die Moodle-Version, den aktiven Modus (Lesen/Schreiben) und welche Funktionen des MCP dieses Moodle unterstützt. Nutze es, wenn etwas nicht klappt.",
+  "Diagnose, wenn etwas nicht klappt: Token, Moodle-Version, Modus und unterstützte Funktionen.",
   {},
   async () => {
     const m = moodle();
@@ -862,14 +890,13 @@ herramienta(
   },
 );
 
-// Phase 2: Lernen (nur Lesen).
 registrarEstudio({ herramienta, moodle, resolverCurso, remoto: MODO_REMOTO });
 // Phase 3: Organisation (nur Lesen).
 registrarOrganizacion({ herramienta, moodle, resolverCurso, remoto: MODO_REMOTO });
 
 herramienta(
   "archivos_privados",
-  "Listet deine eigenen Moodle-Dateien auf („Meine Dateien“). Du kannst dort über die offizielle Moodle-App eine Datei hochladen und sie danach mit preparar_entrega (privados) abgeben.",
+  "Meine eigenen Dateien in Moodle („Meine Dateien“).",
   {},
   async () => {
     const fs = await moodle().archivosPrivados();

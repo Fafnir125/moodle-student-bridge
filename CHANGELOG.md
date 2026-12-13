@@ -1,5 +1,28 @@
 # Änderungen
 
+## 1.13.0-de.1 — 2026-12-13
+
+**Neu**
+
+- `fristen_suchen`: findet Fristen in Infotextfeldern, Abschnittstexten, Aufgaben, Ankündigungen, Syllabus, erster Präsentation und im Kalender, mit Quelle. Warnt, wenn der Wochentag nicht zum Datum passt.
+- `schwerpunkte_suchen`: Schwerpunkte und Anforderungen für Klausur, Präsentation, Gruppenarbeit und Hausarbeit. Syllabus und erste Präsentation haben Vorrang.
+- Schnellbefehle `/fristen` und `/schwerpunkte`.
+
+**Weniger Token**
+
+- `leer_archivo` und `ver_actividad` liefern bei langen Texten zuerst rund 15.000 Zeichen. Mehr gibt es gezielt mit `paginas`, `desde` oder `capitulo`; vorher war bei Word, Excel und PowerPoint nach 60.000 Zeichen endgültig Schluss.
+- `ver_curso` kürzt lange Beschreibungen (mit `seccion` vollständig) und nutzt kurze Dateipfade. `leer_archivo` versteht beide Formen.
+- `participantes` zeigt im Text höchstens 100 Studierende; die Ansicht im Chat zeigt weiterhin alle.
+- Kürzere Werkzeugbeschreibungen.
+
+**Behoben**
+
+- Kalenderfristen: Moodle liefert höchstens 50 pro Abfrage, der Rest fiel stillschweigend weg. Jetzt wird weitergeblättert.
+
+**Geändert**
+
+- `listar_tareas` zeigt die nächste Aufgabe zuerst. Links zum Hochladen stehen im Text nur noch in `ver_tarea`; die Ansichten im Chat behalten ihre Knöpfe.
+
 ## 1.12.0-de.1 — 2026-12-13 (deutsche Fassung)
 
 Grundlage ist Version 1.12.0 des [Originals von MattSeb15](https://github.com/MattSeb15/moodle-student-bridge).

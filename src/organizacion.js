@@ -90,7 +90,7 @@ export function generarIcs(eventos, { host = "moodle", cursos = new Map(), ahora
 export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remoto = false }) {
   herramienta(
     "calendario",
-    "Vollständiger Kalender: Abgaben, Öffnen und Schließen von Tests, Termine mit Anwesenheit sowie Termine des Kurses oder der Hochschule, Tag für Tag. Kann ihn als .ics exportieren oder den offiziellen Moodle-Abolink für Google Kalender/Outlook liefern.",
+    "Moodle-Kalender Tag für Tag: Abgaben, Tests, Anwesenheit, Kurs- und Hochschultermine. Auch als .ics-Datei oder Abolink.",
     {
       dias: z.number().int().min(1).max(120).default(14).describe("Tage im Voraus"),
       curso: z.string().optional(),
@@ -178,7 +178,7 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
 
   herramienta(
     "resumen_notas",
-    "Gesamtnote ALLER deiner Fächer in einem Aufruf, aufsteigend sortiert, um zu sehen, wo es am meisten hakt. Für Einzelheiten zu einem Fach nutze calificaciones.",
+    "Gesamtnoten ALLER Fächer. Einzelheiten zu einem Fach: calificaciones.",
     {},
     async () => {
       const m = moodle();
@@ -218,7 +218,7 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
 
   herramienta(
     "trabajos_atrasados",
-    "Was im Zeitraum fällig war und nicht abgegeben wurde: Aufgaben, die du NOCH (verspätet) abgeben kannst, und solche, bei denen es nicht mehr geht (letzte Abgabemöglichkeit vorbei), nicht abgegebene Entwürfe und geschlossene Tests ohne Versuch.",
+    "Verpasstes laut Moodle: noch (verspätet) mögliche und nicht mehr mögliche Abgaben, Entwürfe und geschlossene Tests ohne Versuch.",
     {
       dias: z.number().int().min(1).max(365).default(120).describe("N Tage zurückblicken"),
       curso: z.string().optional(),
@@ -272,7 +272,7 @@ export function registrarOrganizacion({ herramienta, moodle, resolverCurso, remo
 
   herramienta(
     "ver_conversacion",
-    "Liest eine vollständige Unterhaltung (nicht nur die letzte Nachricht). Über die Unterhaltungs-ID, den Namen der Person oder „ich“ für deine persönlichen Notizen. Markiert Nachrichten nicht als gelesen.",
+    "Liest eine private Unterhaltung vollständig. Markiert nichts als gelesen.",
     {
       conversacion: z.string().describe("Unterhaltungs-ID, Teil des Namens der Person oder „ich“"),
       limite: z.number().int().min(1).max(100).default(30),

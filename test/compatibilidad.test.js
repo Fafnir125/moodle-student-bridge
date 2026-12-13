@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { REQUISITOS, faltantes, funcionesDelSitio, noSoportadas, ocultarActivo } from "../src/compatibilidad.js";
 import { FUNCIONES_ESCRITURA, FUNCIONES_LECTURA } from "../src/seguridad.js";
 import { Moodle } from "../src/moodle.js";
-import { formatearEvento } from "../src/resumen.js";
+import { datosEvento, formatearEvento } from "../src/resumen.js";
 
 test("ohne Funktionsliste der Seite wird nichts ausgeblendet", () => {
   assert.equal(funcionesDelSitio({ functions: [] }), null);
@@ -42,6 +42,6 @@ test("Abgabelink: die Aufgabe in Moodle im Hochlademodus", () => {
   const m = new Moodle({ url: "https://moodle.uni.edu/", token: "t".repeat(32) });
   assert.equal(m.enlaceEntrega(700), "https://moodle.uni.edu/mod/assign/view.php?id=700&action=editsubmission");
   const ev = { name: "Informe vence", modulename: "assign", url: "https://moodle.uni.edu/mod/assign/view.php?id=700", timesort: 2e9, action: { actionable: true, name: "Agregar entrega" }, course: { fullname: "Física" } };
-  assert.match(formatearEvento(ev), /📤 In Moodle abgeben: https:\/\/moodle\.uni\.edu\/mod\/assign\/view\.php\?id=700&action=editsubmission/);
-  assert.doesNotMatch(formatearEvento({ ...ev, modulename: "quiz", url: "https://moodle.uni.edu/mod/quiz/view.php?id=8" }), /In Moodle abgeben/);
+  assert.equal(datosEvento(ev).entregar, m.enlaceEntrega(700), "das Widget bekommt den Abgabelink");
+  assert.equal((formatearEvento(ev).match(/https:/g) ?? []).length, 1, "im Text genügt ein Link");
 });

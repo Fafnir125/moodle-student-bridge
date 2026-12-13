@@ -123,7 +123,7 @@ export function registrarAsistencia({ herramienta, moodle, resolverCurso, confir
 
   herramienta(
     "asistencia",
-    "Deine Anwesenheit in jedem Fach und Abschnitt: Prozentsatz, erfasste/gesamte Termine, erreichbares Maximum und wie oft du noch fehlen darfst, ohne unter das verlangte Minimum zu fallen (Standard 70 %, einstellbar). Meldet auch, wenn gerade ein Termin zum Erfassen offen ist.",
+    "Meine Anwesenheit je Fach: Prozentsatz, erreichbares Maximum, wie oft ich noch fehlen darf und gerade offene Termine.",
     {
       curso: z.string().optional(),
       umbral: z.number().min(0).max(100).optional().describe("Verlangte Mindestanwesenheit in Prozent (Standard: der eingestellte Wert, 70 %; 0, wenn die Hochschule keine verlangt)"),
