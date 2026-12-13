@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.13.0-de.3 — 2026-12-13
+
+Inhaltlich gleich mit 1.13.0-de.2. Die neue Nummer unterscheidet das fertige Paket von einem früheren Zwischenstand mit derselben Nummer.
+
 ## 1.13.0-de.2 — 2026-12-13
 
 Verbesserungen nach dem ersten Test mit einem echten Moodle.
